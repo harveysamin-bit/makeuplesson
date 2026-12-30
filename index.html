@@ -2,7 +2,12 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="補課追蹤" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#ffffff" id="meta-theme-color" />
   <title>學生請假與補課進度追蹤（級數課綱版）</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -15,7 +20,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
+    // 預先套用暗黑模式偏好，避免畫面閃爍
+    (function () {
+      try {
+        const pref = localStorage.getItem('makeup_tracker_theme') || 'system';
+        const isDark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (isDark) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    })();
+
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
@@ -38,10 +53,31 @@
     };
   </script>
   <style>
+    html, body {
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+    }
     body {
       background-color: #f4f6f9;
       color: #1e293b;
       -webkit-tap-highlight-color: transparent;
+    }
+    html.dark body {
+      background-color: #0f172a;
+      color: #e2e8f0;
+    }
+    /* 手機版防止 iOS 點擊輸入框自動放大 */
+    @media (max-width: 767px) {
+      input[type="text"],
+      input[type="date"],
+      input[type="search"],
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+    }
+    .safe-pb {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
     }
     .fade-in {
       animation: fadeIn 0.2s ease-out;
@@ -57,79 +93,100 @@
       border-color: #4f46e5 !important;
       background-color: #eef2ff !important;
     }
+    html.dark .dropzone-active {
+      background-color: rgba(79, 70, 229, 0.2) !important;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans antialiased">
 
   <!-- ==================== 頂部導覽列 ==================== -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+  <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-xs transition-colors">
     <div class="max-w-6xl mx-auto px-4 sm:px-6">
-      <!-- 上層：標題、即時統計 -->
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-            </svg>
-          </div>
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-base sm:text-lg font-bold text-slate-800 leading-tight">學生請假與補課進度追蹤</h1>
-              <span class="px-2 py-0.5 text-[11px] font-semibold bg-brand-50 text-brand-700 border border-brand-200 rounded-full">級數課綱版</span>
+      <!-- 上層：標題、暗黑模式切換、即時統計 -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-2.5">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+              </svg>
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">同級數班級共用課綱 · 依堂數（Day 1～25）管理與帶入進度</p>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 leading-tight">請假與補課追蹤</h1>
+                <span class="px-2 py-0.5 text-[11px] font-semibold bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 rounded-full">級數版</span>
+              </div>
+              <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">同級數共用課綱 · 依堂數（Day 1～25）管理</p>
+            </div>
           </div>
+
+          <!-- 手機版暗黑模式切換按鈕 -->
+          <button type="button" onclick="cycleThemeMode()" class="md:hidden min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 shrink-0" title="切換顯示模式">
+            <span class="theme-mode-icon"></span>
+            <span class="theme-mode-label"></span>
+          </button>
         </div>
 
-        <!-- 頂部即時統計徽章 -->
-        <div id="header-live-stats" class="flex items-center gap-2 flex-wrap">
-          <!-- 由 JS 動態產生 -->
+        <!-- 頂部右側：即時統計 + 桌面版暗黑模式切換 -->
+        <div class="flex items-center justify-between md:justify-end gap-2 flex-wrap">
+          <div id="header-live-stats" class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <!-- 由 JS 動態產生 -->
+          </div>
+          <button type="button" onclick="cycleThemeMode()" class="hidden md:inline-flex px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold items-center gap-1.5 transition-colors shrink-0" title="切換淺色 / 深色 / 跟隨系統">
+            <span class="theme-mode-icon"></span>
+            <span class="theme-mode-label"></span>
+          </button>
         </div>
       </div>
 
-      <!-- 下層：4 個主要分頁 -->
-      <nav class="flex bg-slate-100 p-1 rounded-xl mb-3 overflow-x-auto gap-1" aria-label="主要導覽">
-        <button type="button" onclick="switchTab('tracking')" id="tab-tracking" class="flex-1 min-w-[96px] px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
-          <span>📋</span><span>補課追蹤</span>
+      <!-- 下層：桌面版 4 個主要分頁（手機版改用底部固定導覽列） -->
+      <nav class="hidden md:flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl mb-3 gap-1" aria-label="桌面導覽">
+        <button type="button" onclick="switchTab('tracking')" id="tab-tracking" class="flex-1 px-3 py-2 text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-6 9l2 2 4-4"/></svg>
+          <span>補課追蹤</span>
         </button>
-        <button type="button" onclick="switchTab('entry')" id="tab-entry" class="flex-1 min-w-[96px] px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
-          <span>➕</span><span>批次請假</span>
+        <button type="button" onclick="switchTab('entry')" id="tab-entry" class="flex-1 px-3 py-2 text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          <span>批次請假</span>
         </button>
-        <button type="button" onclick="switchTab('syllabus')" id="tab-syllabus" class="flex-1 min-w-[104px] px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
-          <span>📚</span><span>級數課綱庫</span>
+        <button type="button" onclick="switchTab('syllabus')" id="tab-syllabus" class="flex-1 px-3 py-2 text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span>級數課綱庫</span>
         </button>
-        <button type="button" onclick="switchTab('settings')" id="tab-settings" class="flex-1 min-w-[104px] px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
-          <span>⚙️</span><span>班級與名單</span>
+        <button type="button" onclick="switchTab('settings')" id="tab-settings" class="flex-1 px-3 py-2 text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span>班級與名單</span>
         </button>
       </nav>
     </div>
   </header>
 
   <!-- ==================== 主要內容區 ==================== -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5">
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-5 pb-24 md:pb-8">
 
-    <!-- ==================== 分頁 1：📋 補課追蹤 ==================== -->
+    <!-- ==================== 分頁 1：補課追蹤 ==================== -->
     <section id="view-tracking" class="space-y-4 fade-in">
       <!-- 篩選工具列 -->
-      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3.5">
+      <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3.5 transition-colors">
         <!-- 班級快速篩選膠囊按鈕 -->
         <div class="flex items-center gap-2 flex-wrap" id="filter-class-pills">
           <!-- 由 JS 動態產生 -->
         </div>
 
         <!-- 級數下拉 + 狀態篩選 + 搜尋框 -->
-        <div class="flex flex-col lg:flex-row gap-3 pt-2.5 border-t border-slate-100">
+        <div class="flex flex-col lg:flex-row gap-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
           <div class="flex flex-wrap items-center gap-2">
             <!-- 級數篩選下拉 -->
-            <select id="filter-level" onchange="renderTrackingView()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs sm:text-sm font-medium rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <select id="filter-level" onchange="renderTrackingView()" class="min-h-[42px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
               <!-- 由 JS 動態產生 -->
             </select>
 
             <!-- 狀態篩選 -->
-            <div class="flex bg-slate-100 p-1 rounded-xl gap-0.5">
-              <button type="button" onclick="setFilterStatus('unfinished')" id="filter-status-unfinished" class="px-2.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all">未完成</button>
-              <button type="button" onclick="setFilterStatus('all')" id="filter-status-all" class="px-2.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all">全部</button>
-              <button type="button" onclick="setFilterStatus('done')" id="filter-status-done" class="px-2.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all">已完成</button>
+            <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl gap-0.5">
+              <button type="button" onclick="setFilterStatus('unfinished')" id="filter-status-unfinished" class="min-h-[36px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all">未完成</button>
+              <button type="button" onclick="setFilterStatus('all')" id="filter-status-all" class="min-h-[36px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all">全部</button>
+              <button type="button" onclick="setFilterStatus('done')" id="filter-status-done" class="min-h-[36px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all">已完成</button>
             </div>
           </div>
 
@@ -138,7 +195,7 @@
             <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input type="text" id="filter-search" oninput="renderTrackingView()" placeholder="搜尋學生姓名、課次標籤（如 Lesson 1）或備註..." class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-colors" />
+            <input type="text" id="filter-search" oninput="renderTrackingView()" placeholder="搜尋學生姓名、課次（如 Day 1）或備註..." class="w-full min-h-[42px] pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder-slate-400 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900 transition-colors" />
           </div>
         </div>
       </div>
@@ -149,15 +206,15 @@
       </div>
     </section>
 
-    <!-- ==================== 分頁 2：➕ 批次請假 ==================== -->
+    <!-- ==================== 分頁 2：批次請假 ==================== -->
     <section id="view-entry" class="hidden space-y-5 fade-in">
-      <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-        <div class="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-6 transition-colors">
+        <div class="border-b border-slate-100 dark:border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 class="text-lg font-bold text-slate-800">批次登記請假與當天進度</h2>
-            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">選擇班級與請假日期，系統會自動帶入當日已登記進度，亦可直接從級數課綱選擇課次（如 Day 1～25）。</p>
+            <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100">批次登記請假與當天進度</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">選擇班級與請假日期，系統會自動帶入當日已登記進度，亦可直接從級數課綱選擇課次（Day 1～25）。</p>
           </div>
-          <button type="button" onclick="clearEntryProgress(true)" class="self-start sm:self-auto px-3 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-700 hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors">
+          <button type="button" onclick="clearEntryProgress(true)" class="self-start sm:self-auto min-h-[40px] px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors">
             清空目前進度
           </button>
         </div>
@@ -165,20 +222,20 @@
         <!-- 步驟 1：選擇班級、級數與請假日期 -->
         <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
           <div class="md:col-span-5">
-            <label class="block text-sm font-semibold text-slate-700 mb-1.5">1. 選擇班級</label>
-            <select id="entry-class" onchange="onEntryClassOrDateChange()" class="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white">
+            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">1. 選擇班級</label>
+            <select id="entry-class" onchange="onEntryClassOrDateChange()" class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900">
               <!-- 由 JS 產生 -->
             </select>
           </div>
           <div class="md:col-span-3">
-            <label class="block text-sm font-semibold text-slate-700 mb-1.5">綁定級數</label>
+            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">綁定級數</label>
             <div id="entry-level-badge" class="min-h-[42px] flex items-center">
               <!-- 由 JS 動態產生徽章或快速綁定按鈕 -->
             </div>
           </div>
           <div class="md:col-span-4">
-            <label class="block text-sm font-semibold text-slate-700 mb-1.5">請假日期</label>
-            <input type="date" id="entry-date" onchange="onEntryClassOrDateChange()" class="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white" />
+            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">請假日期</label>
+            <input type="date" id="entry-date" onchange="onEntryClassOrDateChange()" class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900" />
           </div>
         </div>
 
@@ -187,7 +244,7 @@
           <!-- 自動偵測提示條 -->
           <div id="entry-autofill-banner" class="hidden rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border fade-in">
             <div class="flex items-start gap-2.5">
-              <span id="entry-autofill-icon" class="text-lg leading-none mt-0.5">📌</span>
+              <span id="entry-autofill-icon" class="text-lg leading-none mt-0.5"></span>
               <div class="text-sm">
                 <p id="entry-autofill-title" class="font-semibold"></p>
                 <p id="entry-autofill-desc" class="text-xs mt-0.5"></p>
@@ -197,18 +254,18 @@
           </div>
 
           <!-- 手動選課次下拉選單（當該班有綁定級數且該級數有課綱時常駐顯示） -->
-          <div id="entry-syllabus-picker-wrap" class="hidden bg-indigo-50/60 border border-indigo-200/80 rounded-xl p-3.5 space-y-2">
+          <div id="entry-syllabus-picker-wrap" class="hidden bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/70 rounded-xl p-3.5 space-y-2">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <label for="entry-syllabus-select" id="entry-syllabus-picker-label" class="text-xs sm:text-sm font-bold text-indigo-900">
-                📚 從課綱選擇課次
+              <label for="entry-syllabus-select" id="entry-syllabus-picker-label" class="text-xs sm:text-sm font-bold text-indigo-900 dark:text-indigo-200">
+                從課綱選擇課次
               </label>
-              <span class="text-[11px] text-indigo-600">可隨時手動切換或補帶純課次進度</span>
+              <span class="text-[11px] text-indigo-600 dark:text-indigo-300">可隨時手動切換或補帶純課次進度</span>
             </div>
             <div class="flex flex-col sm:flex-row gap-2">
-              <select id="entry-syllabus-select" onchange="applySelectedSyllabusInEntry()" class="flex-1 bg-white border border-indigo-200 text-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <select id="entry-syllabus-select" onchange="applySelectedSyllabusInEntry()" class="flex-1 min-h-[42px] bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 text-slate-800 dark:text-slate-100 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
                 <!-- 由 JS 產生 -->
               </select>
-              <button type="button" onclick="applySelectedSyllabusInEntry()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors shrink-0">
+              <button type="button" onclick="applySelectedSyllabusInEntry()" class="min-h-[42px] px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors shrink-0">
                 帶入進度
               </button>
             </div>
@@ -216,17 +273,17 @@
         </div>
 
         <!-- 步驟 3：填寫/微調課次標籤與當天進度 -->
-        <div class="space-y-5 pt-4 border-t border-slate-100">
+        <div class="space-y-5 pt-4 border-t border-slate-100 dark:border-slate-800">
           <!-- 課次標籤（獨立短欄位） -->
           <div class="max-w-xs">
-            <label for="entry-lesson" class="block text-sm font-semibold text-slate-700 mb-1.5">3. 課次標籤 <span class="text-xs font-normal text-slate-400">（選填，如 Lesson 3、Day 1）</span></label>
-            <input type="text" id="entry-lesson" placeholder="例如：Lesson 1、Day 2、W3..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white" />
+            <label for="entry-lesson" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">3. 課次標籤 <span class="text-xs font-normal text-slate-400">（選填，如 Lesson 3、Day 1）</span></label>
+            <input type="text" id="entry-lesson" placeholder="例如：Lesson 1、Day 2、W3..." class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl px-3.5 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900" />
           </div>
 
           <!-- 教材按鈕群 -->
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <label class="block text-sm font-semibold text-slate-700">當日教材進度（Class Texts · <span class="text-brand-600">補課核心</span>） <span class="text-xs font-normal text-slate-400">（點選按鈕才展開輸入列）</span></label>
+              <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200">當日教材進度（Class Texts · <span class="text-brand-600 dark:text-brand-400">補課核心</span>） <span class="text-xs font-normal text-slate-400">（點選按鈕才展開輸入列）</span></label>
             </div>
             <div id="entry-material-tags" class="flex flex-wrap gap-2 mb-2.5"></div>
             <div id="entry-material-inputs" class="space-y-2"></div>
@@ -235,8 +292,8 @@
           <!-- 作業按鈕群 -->
           <div>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <label class="block text-sm font-semibold text-slate-700">當日作業與拼字（Homework / Spelling） <span class="text-xs font-normal text-slate-400">（選填，方便通知家長）</span></label>
-              <button type="button" onclick="clearEntryHomework()" class="text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg border border-slate-200 transition-colors">
+              <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200">當日作業與拼字（Homework / Spelling） <span class="text-xs font-normal text-slate-400">（選填，方便通知家長）</span></label>
+              <button type="button" onclick="clearEntryHomework()" class="min-h-[36px] text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors">
                 清空作業（僅補 Class Texts）
               </button>
             </div>
@@ -246,22 +303,22 @@
 
           <!-- 備註欄 -->
           <div>
-            <label for="entry-note" class="block text-sm font-semibold text-slate-700 mb-1.5">當日備註 <span class="text-xs font-normal text-slate-400">（選填：如小考範圍、發放講義等）</span></label>
-            <textarea id="entry-note" rows="2" placeholder="例如：發下寒假閱讀單、下堂課考 Unit 3 單字..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white"></textarea>
+            <label for="entry-note" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">當日備註 <span class="text-xs font-normal text-slate-400">（選填：如小考範圍、發放講義等）</span></label>
+            <textarea id="entry-note" rows="2" placeholder="例如：發下寒假閱讀單、下堂課考 Unit 3 單字..." class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900"></textarea>
           </div>
         </div>
 
         <!-- 步驟 4：勾選請假學生並批次建立 -->
-        <div class="pt-4 border-t border-slate-100 space-y-3">
+        <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="block text-sm font-semibold text-slate-700">4. 勾選請假學生 <span class="text-xs font-normal text-slate-400">（可複選）</span></label>
-            <div class="flex items-center gap-3">
-              <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
-                <input type="checkbox" id="entry-allow-dup-student" onchange="renderEntryStudentsGrid()" class="w-3.5 h-3.5 rounded" />
+            <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200">4. 勾選請假學生 <span class="text-xs font-normal text-slate-400">（可複選）</span></label>
+            <div class="flex items-center gap-3 flex-wrap">
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 cursor-pointer">
+                <input type="checkbox" id="entry-allow-dup-student" onchange="renderEntryStudentsGrid()" class="w-4 h-4 rounded" />
                 <span>允許重複登記當日已請假學生</span>
               </label>
-              <button type="button" onclick="selectAllEntryStudents(true)" class="text-xs text-brand-600 hover:text-brand-700 font-semibold px-2 py-1 rounded-lg hover:bg-brand-50">全選</button>
-              <button type="button" onclick="selectAllEntryStudents(false)" class="text-xs text-slate-500 hover:text-slate-700 font-medium px-2 py-1 rounded-lg hover:bg-slate-100">取消全選</button>
+              <button type="button" onclick="selectAllEntryStudents(true)" class="text-xs text-brand-600 dark:text-brand-400 hover:text-brand-700 font-semibold px-2 py-1 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-950/40">全選</button>
+              <button type="button" onclick="selectAllEntryStudents(false)" class="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-700 font-medium px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">取消全選</button>
             </div>
           </div>
 
@@ -270,9 +327,9 @@
           </div>
 
           <!-- 儲存按鈕列 -->
-          <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p id="entry-summary-hint" class="text-sm text-slate-500">尚未勾選學生</p>
-            <button type="button" onclick="saveBatchLeave()" id="entry-save-btn" class="w-full sm:w-auto px-6 py-3 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2">
+          <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p id="entry-summary-hint" class="text-sm text-slate-500 dark:text-slate-400">尚未勾選學生</p>
+            <button type="button" onclick="saveBatchLeave()" id="entry-save-btn" class="w-full sm:w-auto min-h-[46px] px-6 py-3 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
               </svg>
@@ -283,18 +340,18 @@
       </div>
     </section>
 
-    <!-- ==================== 分頁 3：📚 級數課綱庫 ==================== -->
+    <!-- ==================== 分頁 3：級數課綱庫 ==================== -->
     <section id="view-syllabus" class="hidden space-y-5 fade-in">
       <!-- 頂部：選擇與管理目標級數 -->
-      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4 transition-colors">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-lg font-bold text-slate-800">📚 級數課綱庫</h2>
-            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">課綱依級數歸檔，綁定相同級數的班級將即時共用更新。</p>
+            <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100">級數課綱庫</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">課綱依級數歸檔，綁定相同級數的班級將即時共用更新。</p>
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="openCreateLevelModal()" class="px-3.5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors">
-              ＋ 新增級數
+            <button type="button" onclick="openCreateLevelModal()" class="min-h-[42px] px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors">
+              + 新增級數
             </button>
           </div>
         </div>
@@ -306,57 +363,52 @@
       </div>
 
       <!-- 區塊 A：匯入課綱至 {目前級數} -->
-      <div id="syllabus-import-container" class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-          <h3 id="syllabus-import-heading" class="text-base font-bold text-slate-800">匯入課綱至 TEPI01</h3>
+      <div id="syllabus-import-container" class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-5 transition-colors">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+          <h3 id="syllabus-import-heading" class="text-base font-bold text-slate-800 dark:text-slate-100">匯入課綱至 TEPI01</h3>
           <!-- 3 種匯入方式切換頁籤 -->
-          <div class="flex bg-slate-100 p-1 rounded-xl gap-0.5 overflow-x-auto">
-            <button type="button" onclick="switchSyllabusImportTab('pdf')" id="syl-tab-pdf" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap">📄 上傳 PDF 自動解析</button>
-            <button type="button" onclick="switchSyllabusImportTab('text')" id="syl-tab-text" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap">📝 貼上文字解析</button>
-            <button type="button" onclick="switchSyllabusImportTab('manual')" id="syl-tab-manual" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap">✍️ 手動單筆新增</button>
+          <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl gap-0.5 overflow-x-auto">
+            <button type="button" onclick="switchSyllabusImportTab('pdf')" id="syl-tab-pdf" class="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap">上傳 PDF 解析</button>
+            <button type="button" onclick="switchSyllabusImportTab('text')" id="syl-tab-text" class="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap">貼上文字解析</button>
+            <button type="button" onclick="switchSyllabusImportTab('manual')" id="syl-tab-manual" class="min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap">手動單筆新增</button>
           </div>
         </div>
 
         <!-- 頁籤 1：上傳 PDF 自動解析 -->
         <div id="syl-panel-pdf" class="space-y-4">
           <!-- Shane 課綱擷取欄位選項 -->
-          <div class="bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-            <span class="font-bold text-indigo-900">📋 補課 PDF 擷取範圍：</span>
-            <label class="inline-flex items-center gap-1.5 font-semibold text-indigo-800 cursor-not-allowed">
+          <div class="bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/70 rounded-xl p-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+            <span class="font-bold text-indigo-900 dark:text-indigo-200">PDF 擷取範圍：</span>
+            <label class="inline-flex items-center gap-1.5 font-semibold text-indigo-800 dark:text-indigo-300 cursor-not-allowed">
               <input type="checkbox" checked disabled class="w-4 h-4 rounded" />
               <span>Class Texts（補課核心，必選）</span>
             </label>
-            <label class="inline-flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer">
+            <label class="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
               <input type="checkbox" id="syl-include-hw" checked onchange="onShaneFilterToggle()" class="w-4 h-4 rounded" />
               <span>同時擷取 Homework Texts（WB / SSB / MyET）</span>
             </label>
-            <label class="inline-flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer">
+            <label class="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
               <input type="checkbox" id="syl-include-spelling" checked onchange="onShaneFilterToggle()" class="w-4 h-4 rounded" />
               <span>同時擷取 Spelling（拼字 / 電訪）</span>
             </label>
           </div>
 
-          <div id="pdf-dropzone" onclick="document.getElementById('pdf-file-input').click()" class="border-2 border-dashed border-slate-300 hover:border-brand-400 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-slate-50/70">
+          <div id="pdf-dropzone" onclick="document.getElementById('pdf-file-input').click()" class="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-brand-400 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-slate-50/70 dark:bg-slate-800/50">
             <input type="file" id="pdf-file-input" accept=".pdf" onchange="handlePdfFileSelect(event)" class="hidden" />
-            <div class="text-3xl mb-2">📑</div>
-            <p class="text-sm font-semibold text-slate-700">點擊選擇課綱 PDF 檔案，或將檔案拖曳至此</p>
+            <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">點擊選擇課綱 PDF 檔案，或將檔案拖曳至此</p>
             <p class="text-xs text-slate-400 mt-1">支援 Shane Course Guide 6 欄表格座標自動切欄（Day 1～25），自動過濾 Notes 雜訊並將 PF 對應 Reader、FP 對應 Phonics</p>
           </div>
 
-          <div id="pdf-loading" class="hidden bg-brand-50 border border-brand-200 rounded-xl p-4 flex items-center gap-3 text-sm text-brand-800 font-medium">
-            <span class="animate-spin text-lg">⏳</span>
+          <div id="pdf-loading" class="hidden bg-brand-50 dark:bg-brand-950/50 border border-brand-200 dark:border-brand-800 rounded-xl p-4 flex items-center gap-3 text-sm text-brand-800 dark:text-brand-200 font-medium">
             <span>正在於瀏覽器本地解析 PDF 表格列，請稍候...</span>
           </div>
 
-          <div id="pdf-scan-warning" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 fade-in">
-            <div class="flex items-start gap-2.5 text-sm text-amber-900">
-              <span class="text-xl leading-none mt-0.5">⚠️</span>
-              <div>
-                <p class="font-bold">無法擷取文字（可能為純圖片掃描檔）</p>
-                <p class="text-xs text-amber-800 mt-0.5">瀏覽器本地解析僅支援可選取文字的 PDF，建議改用「貼上文字解析」或「手動單筆新增」。</p>
-              </div>
+          <div id="pdf-scan-warning" class="hidden bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 fade-in">
+            <div class="text-sm text-amber-900 dark:text-amber-200">
+              <p class="font-bold">無法擷取文字（可能為純圖片掃描檔）</p>
+              <p class="text-xs text-amber-800 dark:text-amber-300 mt-0.5">瀏覽器本地解析僅支援可選取文字的 PDF，建議改用「貼上文字解析」或「手動單筆新增」。</p>
             </div>
-            <button type="button" onclick="switchSyllabusImportTab('text')" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl shrink-0">
+            <button type="button" onclick="switchSyllabusImportTab('text')" class="min-h-[40px] px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl shrink-0">
               切換至貼上文字解析
             </button>
           </div>
@@ -364,61 +416,61 @@
 
         <!-- 頁籤 2：貼上文字解析 -->
         <div id="syl-panel-text" class="hidden space-y-3">
-          <textarea id="syl-raw-textarea" rows="6" placeholder="可直接從 PDF / Excel / Word 複製貼上，例如：&#10;Day 1  SB U1 P.4-7  Reader P.2-5  WB P.2-3&#10;Day 2  Phonics Long a P.10-12  WE Animals P.8  SB Writing WS P.1&#10;Lesson 3  Experiment Volcano  SB U2 P.8-11  SSB P.4-5" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white"></textarea>
+          <textarea id="syl-raw-textarea" rows="6" placeholder="可直接從 PDF / Excel / Word 複製貼上，例如：&#10;Day 1  SB U1 P.4-7  Reader P.2-5  WB P.2-3&#10;Day 2  Phonics Long a P.10-12  WE Animals P.8  SB Writing WS P.1&#10;Lesson 3  Experiment Volcano  SB U2 P.8-11  SSB P.4-5" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl p-3.5 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900"></textarea>
           <div class="flex justify-end">
-            <button type="button" onclick="parsePastedSyllabusText()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-1.5">
-              <span>🔍</span> 解析文字並預覽
+            <button type="button" onclick="parsePastedSyllabusText()" class="min-h-[42px] px-5 py-2.5 bg-slate-800 hover:bg-slate-900 dark:bg-brand-600 dark:hover:bg-brand-700 text-white text-sm font-semibold rounded-xl transition-colors">
+              解析文字並預覽
             </button>
           </div>
         </div>
 
         <!-- 頁籤 3：手動單筆新增 -->
-        <div id="syl-panel-manual" class="hidden space-y-4 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+        <div id="syl-panel-manual" class="hidden space-y-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
           <div class="max-w-sm">
-            <label for="manual-syl-lesson" class="block text-xs font-semibold text-slate-700 mb-1">課次標籤 <span class="text-slate-400 font-normal">（必填，如 Day 1、Lesson 2、W3）</span></label>
-            <input type="text" id="manual-syl-lesson" placeholder="如 Day 1、Lesson 2、W3..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <label for="manual-syl-lesson" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">課次標籤 <span class="text-slate-400 font-normal">（必填，如 Day 1、Lesson 2、W3）</span></label>
+            <input type="text" id="manual-syl-lesson" placeholder="如 Day 1、Lesson 2、W3..." class="w-full min-h-[42px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
           </div>
           <div class="space-y-2">
-            <p class="text-xs font-semibold text-slate-700">教材進度</p>
+            <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">教材進度</p>
             <div id="manual-syl-mat-tags" class="flex flex-wrap gap-1.5"></div>
             <div id="manual-syl-mat-inputs" class="space-y-2"></div>
           </div>
           <div class="space-y-2">
-            <p class="text-xs font-semibold text-slate-700">作業</p>
+            <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">作業</p>
             <div id="manual-syl-hw-tags" class="flex flex-wrap gap-1.5"></div>
             <div id="manual-syl-hw-inputs" class="space-y-2"></div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">備註</label>
-            <input type="text" id="manual-syl-note" placeholder="選填備註..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">備註</label>
+            <input type="text" id="manual-syl-note" placeholder="選填備註..." class="w-full min-h-[42px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
           </div>
           <div class="flex justify-end">
-            <button type="button" onclick="saveManualSyllabusEntry()" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors">
-              ＋ 加入至目前級數課綱
+            <button type="button" onclick="saveManualSyllabusEntry()" class="min-h-[42px] px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors">
+              + 加入至目前級數課綱
             </button>
           </div>
         </div>
 
         <!-- 匯入預覽與校對表 -->
-        <div id="syllabus-preview-panel" class="hidden border-2 border-brand-200 bg-brand-50/30 rounded-2xl p-4 sm:p-5 space-y-4 fade-in">
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-brand-200/70">
+        <div id="syllabus-preview-panel" class="hidden border-2 border-brand-200 dark:border-brand-800 bg-brand-50/30 dark:bg-brand-950/20 rounded-2xl p-4 sm:p-5 space-y-4 fade-in">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-brand-200/70 dark:border-brand-800/70">
             <div>
-              <h4 class="text-sm sm:text-base font-bold text-brand-900">✨ 解析預覽與校對表</h4>
-              <p id="syllabus-preview-summary" class="text-xs text-slate-600 mt-0.5"></p>
+              <h4 class="text-sm sm:text-base font-bold text-brand-900 dark:text-brand-200">解析預覽與校對表</h4>
+              <p id="syllabus-preview-summary" class="text-xs text-slate-600 dark:text-slate-400 mt-0.5"></p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-              <div class="flex items-center gap-3 text-xs font-medium text-slate-700 bg-white px-3 py-1.5 rounded-xl border border-slate-200">
+              <div class="flex items-center gap-3 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
                 <label class="inline-flex items-center gap-1.5 cursor-pointer">
                   <input type="radio" name="syl-import-mode" value="merge" checked />
                   <span>合併新增</span>
                 </label>
-                <label class="inline-flex items-center gap-1.5 cursor-pointer text-rose-700">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer text-rose-700 dark:text-rose-400">
                   <input type="radio" name="syl-import-mode" value="replace" />
                   <span>取代既有課綱</span>
                 </label>
               </div>
-              <button type="button" onclick="cancelSyllabusPreview()" class="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-xs font-semibold rounded-xl">取消</button>
-              <button type="button" onclick="commitSyllabusImport()" id="syl-commit-btn" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors">
+              <button type="button" onclick="cancelSyllabusPreview()" class="min-h-[38px] px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-50 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold rounded-xl">取消</button>
+              <button type="button" onclick="commitSyllabusImport()" id="syl-commit-btn" class="min-h-[38px] px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors">
                 確認匯入至課綱
               </button>
             </div>
@@ -431,36 +483,36 @@
       </div>
 
       <!-- 區塊 B：{目前級數} 現有課綱列表 -->
-      <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4 transition-colors">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h3 id="syllabus-list-heading" class="text-base font-bold text-slate-800">現有課綱列表</h3>
-            <p id="syllabus-list-shared-note" class="text-xs text-slate-500 mt-0.5"></p>
+            <h3 id="syllabus-list-heading" class="text-base font-bold text-slate-800 dark:text-slate-100">現有課綱列表</h3>
+            <p id="syllabus-list-shared-note" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <input type="text" id="syllabus-search" oninput="renderSyllabusList()" placeholder="搜尋課次、單元、頁數或備註..." class="w-56 sm:w-64 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white" />
+            <input type="text" id="syllabus-search" oninput="renderSyllabusList()" placeholder="搜尋課次、單元、頁數或備註..." class="w-full sm:w-64 min-h-[40px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900" />
           </div>
         </div>
 
-        <div id="syllabus-saved-list" class="space-y-3">
+        <div id="syllabus-saved-list" class="space-y-2.5">
           <!-- 由 JS 動態產生 -->
         </div>
       </div>
     </section>
 
-    <!-- ==================== 分頁 4：⚙️ 班級與名單 ==================== -->
+    <!-- ==================== 分頁 4：班級與名單 ==================== -->
     <section id="view-settings" class="hidden space-y-6 fade-in">
       <!-- 班級與級數綁定管理 -->
       <div class="space-y-4">
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors">
           <div>
-            <h2 class="text-base font-bold text-slate-800">🏫 班級與級數綁定管理</h2>
-            <p class="text-xs text-slate-500 mt-0.5">目前為範例綁定，您可隨時透過各班下拉選單修改級數；同級數班級共用同一份課綱。</p>
+            <h2 class="text-base font-bold text-slate-800 dark:text-slate-100">班級與級數綁定管理</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">目前為範例綁定，您可隨時透過各班下拉選單修改級數；同級數班級共用同一份課綱。</p>
           </div>
           <div class="flex gap-2">
-            <input type="text" id="new-class-name" onkeydown="if(event.key==='Enter') addNewClass();" placeholder="新增班級名稱..." class="w-40 sm:w-48 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white" />
-            <button type="button" onclick="addNewClass()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl transition-colors shrink-0">
-              ＋ 新增班級
+            <input type="text" id="new-class-name" onkeydown="if(event.key==='Enter') addNewClass();" placeholder="新增班級名稱..." class="flex-1 sm:w-48 min-h-[42px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900" />
+            <button type="button" onclick="addNewClass()" class="min-h-[42px] px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl transition-colors shrink-0">
+              + 新增班級
             </button>
           </div>
         </div>
@@ -471,193 +523,274 @@
       </div>
 
       <!-- Excel 學生名單匯入 -->
-      <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-5 transition-colors">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
-            <h2 class="text-base font-bold text-slate-800">📊 Excel 學生名單匯入</h2>
-            <p class="text-xs text-slate-500 mt-0.5">支援 `.xlsx`、`.xls`、`.csv`（含「班級、級數、學生姓名」或「每班一個分頁」）與直接複製貼上。</p>
+            <h2 class="text-base font-bold text-slate-800 dark:text-slate-100">Excel 學生名單匯入</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">支援 `.xlsx`、`.xls`、`.csv`（含「班級、級數、學生姓名」或「每班一個分頁」）與直接複製貼上。</p>
           </div>
-          <button type="button" onclick="downloadExcelTemplate()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 shrink-0">
-            <span>📥</span> 下載專屬 Excel 範本 (.xlsx)
+          <button type="button" onclick="downloadExcelTemplate()" class="min-h-[42px] px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors shrink-0">
+            下載專屬 Excel 範本 (.xlsx)
           </button>
         </div>
 
         <!-- 檔案拖曳區 -->
-        <div id="excel-dropzone" onclick="document.getElementById('excel-file-input').click()" class="border-2 border-dashed border-slate-300 hover:border-brand-400 rounded-2xl p-5 text-center cursor-pointer transition-colors bg-slate-50/70">
+        <div id="excel-dropzone" onclick="document.getElementById('excel-file-input').click()" class="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-brand-400 rounded-2xl p-5 text-center cursor-pointer transition-colors bg-slate-50/70 dark:bg-slate-800/50">
           <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" onchange="handleExcelFileSelect(event)" class="hidden" />
-          <div class="text-2xl mb-1.5">📄</div>
-          <p class="text-sm font-semibold text-slate-700">點擊選擇 Excel 檔案，或拖曳至此</p>
+          <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">點擊選擇 Excel 檔案，或拖曳至此</p>
           <p class="text-xs text-slate-400 mt-1">支援欄位：班級、級數（選填，自動建立並綁定）、學生姓名（或英文名＋中文名自動合併）</p>
         </div>
 
-        <!-- 匯入預覽區 -->
-        <div id="excel-preview-panel" class="hidden bg-brand-50/60 border border-brand-200 rounded-2xl p-4 space-y-3 fade-in">
+        <!-- 直接複製貼上區 -->
+        <div class="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-bold text-brand-900">匯入預覽確認</h3>
-              <p id="excel-preview-summary" class="text-xs text-brand-700 mt-0.5"></p>
-            </div>
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="cancelExcelPreview()" class="px-3.5 py-2 bg-white border border-slate-200 text-slate-600 text-xs font-semibold rounded-xl">取消</button>
-              <button type="button" onclick="commitExcelPreview()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-xs">✅ 確認匯入名單</button>
+            <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">從 Excel 複製貼上</span>
+            <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl gap-0.5 self-start sm:self-auto">
+              <button type="button" onclick="setPasteMode('multi-col')" id="paste-mode-multi" class="min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg transition-all">多欄（班級＋姓名）</button>
+              <button type="button" onclick="setPasteMode('single-class')" id="paste-mode-single" class="min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg transition-all">指定單一班級</button>
             </div>
           </div>
-          <div id="excel-preview-details" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-56 overflow-y-auto pr-1"></div>
-        </div>
 
-        <!-- Excel 直接複製貼上 -->
-        <div class="pt-3 border-t border-slate-100 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h3 class="text-sm font-bold text-slate-700">⚡ Excel 直接複製貼上</h3>
-            <div class="flex bg-slate-100 p-1 rounded-xl shrink-0">
-              <button type="button" onclick="setPasteMode('multi-col')" id="paste-mode-multi" class="px-3 py-1 text-xs font-semibold rounded-lg transition-all">多欄貼上（班級 / [級數] / 姓名）</button>
-              <button type="button" onclick="setPasteMode('single-class')" id="paste-mode-single" class="px-3 py-1 text-xs font-semibold rounded-lg transition-all">指定單一班級</button>
-            </div>
+          <div id="paste-single-class-wrap" class="hidden max-w-xs">
+            <label for="paste-target-class" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">匯入目標班級</label>
+            <select id="paste-target-class" class="w-full min-h-[40px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-sm"></select>
           </div>
-          <div id="paste-single-class-wrap" class="hidden flex items-center gap-2">
-            <label class="text-xs font-semibold text-slate-600">匯入至：</label>
-            <select id="paste-target-class" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-sm font-medium"></select>
-          </div>
-          <textarea id="excel-paste-textarea" rows="4" placeholder="範例（從 Excel 複製兩欄或三欄直接貼上）：&#10;Casper班	TEPI01	Amy 陳艾米&#10;Bella班	Chloe 張語桐" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white"></textarea>
+
+          <textarea id="excel-paste-textarea" rows="4" placeholder="範例（多欄模式直接從 Excel 複製貼上）：&#10;Casper班	TEPI01	Amy 陳艾米&#10;Bella班	TEPI01	Ella 吳依拉" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900"></textarea>
           <div class="flex justify-end">
-            <button type="button" onclick="parsePastedExcelText()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors">
-              🔍 解析貼上內容
+            <button type="button" onclick="parsePastedExcelText()" class="min-h-[40px] px-4 py-2 bg-slate-800 hover:bg-slate-900 dark:bg-brand-600 dark:hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors">
+              解析並預覽名單
             </button>
           </div>
+        </div>
+
+        <!-- 匯入預覽區 -->
+        <div id="excel-preview-panel" class="hidden bg-brand-50/60 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800 rounded-2xl p-4 space-y-3 fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-bold text-brand-900 dark:text-brand-200">匯入預覽</h4>
+              <p id="excel-preview-summary" class="text-xs text-slate-600 dark:text-slate-400 mt-0.5"></p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="cancelExcelPreview()" class="min-h-[38px] px-3.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold rounded-xl">取消</button>
+              <button type="button" onclick="commitExcelPreview()" class="min-h-[38px] px-4 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl">確認匯入名單</button>
+            </div>
+          </div>
+          <div id="excel-preview-details" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
         </div>
       </div>
 
       <!-- 備份與重設區 -->
-      <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4 transition-colors">
         <div>
-          <h2 class="text-base font-bold text-slate-800">💾 備份與重設</h2>
-          <p class="text-xs text-slate-500 mt-0.5">所有資料皆儲存於瀏覽器本機 `localStorage`（鍵值：`makeup_tracker_v3`），建議定期匯出 JSON 備份。</p>
+          <h2 class="text-base font-bold text-slate-800 dark:text-slate-100">備份與重設</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">所有資料皆儲存於瀏覽器本機 `localStorage`（鍵值：`makeup_tracker_v3`），建議定期匯出 JSON 備份。</p>
         </div>
         <div class="flex flex-wrap gap-2.5">
-          <button type="button" onclick="exportDataJSON()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors">
-            ⬇️ 匯出全部資料 (JSON)
+          <button type="button" onclick="exportDataJSON()" class="min-h-[42px] px-4 py-2.5 bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors">
+            匯出全部資料 (JSON)
           </button>
-          <label class="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs sm:text-sm font-semibold rounded-xl transition-colors cursor-pointer">
-            ⬆️ 還原 / 匯入備份 (JSON)
+          <label class="min-h-[42px] inline-flex items-center px-4 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs sm:text-sm font-semibold rounded-xl transition-colors cursor-pointer">
+            還原 / 匯入備份 (JSON)
             <input type="file" id="import-json-input" accept=".json" onchange="importDataJSON(event)" class="hidden" />
           </label>
-          <button type="button" onclick="openClearDataModal()" class="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold rounded-xl transition-colors">
-            🧹 清空範例資料（保留 5 個班級）
+          <button type="button" onclick="openClearDataModal()" class="min-h-[42px] px-4 py-2.5 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs sm:text-sm font-semibold rounded-xl transition-colors">
+            清空範例資料（保留 5 個班級）
           </button>
-          <button type="button" onclick="confirmResetDemoData()" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold rounded-xl transition-colors ml-auto">
-            ↺ 重設為範例資料
+          <button type="button" onclick="confirmResetDemoData()" class="min-h-[42px] px-4 py-2.5 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs sm:text-sm font-semibold rounded-xl transition-colors sm:ml-auto">
+            重設為範例資料
           </button>
         </div>
       </div>
     </section>
   </main>
 
+  <!-- ==================== 手機版固定底部導覽列 ==================== -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 safe-pb shadow-lg" aria-label="手機底部導覽">
+    <div class="grid grid-cols-4 h-16">
+      <button type="button" onclick="switchTab('tracking')" id="mob-tab-tracking" class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-6 9l2 2 4-4"/></svg>
+        <span>補課追蹤</span>
+      </button>
+      <button type="button" onclick="switchTab('entry')" id="mob-tab-entry" class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        <span>批次請假</span>
+      </button>
+      <button type="button" onclick="switchTab('syllabus')" id="mob-tab-syllabus" class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        <span>課綱庫</span>
+      </button>
+      <button type="button" onclick="switchTab('settings')" id="mob-tab-settings" class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span>班級名單</span>
+      </button>
+    </div>
+  </nav>
+
   <!-- ==================== 通用 Modal 區域 ==================== -->
   <!-- 確認對話框 -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100 fade-in">
-      <h3 id="confirm-modal-title" class="text-base font-bold text-slate-800">確認操作</h3>
-      <p id="confirm-modal-message" class="text-sm text-slate-600 mt-2 leading-relaxed"></p>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100 dark:border-slate-800 fade-in">
+      <h3 id="confirm-modal-title" class="text-base font-bold text-slate-800 dark:text-slate-100">確認操作</h3>
+      <p id="confirm-modal-message" class="text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed"></p>
       <div id="confirm-modal-extra" class="mt-3 hidden"></div>
       <div class="flex justify-end gap-2.5 mt-5">
-        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">取消</button>
-        <button type="button" id="confirm-modal-btn" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl">確定</button>
+        <button type="button" onclick="closeConfirmModal()" class="min-h-[40px] px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl">取消</button>
+        <button type="button" id="confirm-modal-btn" class="min-h-[40px] px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl">確定</button>
       </div>
     </div>
   </div>
 
   <!-- 單筆文字輸入 Modal（新增/改名級數、班級改名） -->
   <div id="prompt-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100 fade-in">
-      <h3 id="prompt-modal-title" class="text-base font-bold text-slate-800">輸入名稱</h3>
-      <p id="prompt-modal-desc" class="text-xs text-slate-500 mt-1"></p>
-      <input type="text" id="prompt-modal-input" onkeydown="if(event.key==='Enter') submitPromptModal();" class="w-full mt-3 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white" />
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100 dark:border-slate-800 fade-in">
+      <h3 id="prompt-modal-title" class="text-base font-bold text-slate-800 dark:text-slate-100">輸入名稱</h3>
+      <p id="prompt-modal-desc" class="text-xs text-slate-500 dark:text-slate-400 mt-1"></p>
+      <input type="text" id="prompt-modal-input" onkeydown="if(event.key==='Enter') submitPromptModal();" class="w-full mt-3 min-h-[42px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900" />
       <div class="flex justify-end gap-2.5 mt-5">
-        <button type="button" onclick="closePromptModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">取消</button>
-        <button type="button" onclick="submitPromptModal()" class="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl">儲存</button>
+        <button type="button" onclick="closePromptModal()" class="min-h-[40px] px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl">取消</button>
+        <button type="button" onclick="submitPromptModal()" class="min-h-[40px] px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl">儲存</button>
       </div>
     </div>
   </div>
 
   <!-- 編輯單堂補課紀錄 Modal -->
   <div id="edit-record-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-    <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-xl border border-slate-100 fade-in space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 class="text-base font-bold text-slate-800">編輯補課紀錄</h3>
-        <button type="button" onclick="closeEditRecordModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">✕</button>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-xl border border-slate-100 dark:border-slate-800 fade-in space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">編輯補課紀錄</h3>
+        <button type="button" onclick="closeEditRecordModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">請假日期</label>
-          <input type="date" id="edit-rec-date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">請假日期</label>
+          <input type="date" id="edit-rec-date" class="w-full min-h-[40px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">課次標籤（選填）</label>
-          <input type="text" id="edit-rec-lesson" placeholder="如 Lesson 1、Day 2..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">課次標籤（選填）</label>
+          <input type="text" id="edit-rec-lesson" placeholder="如 Lesson 1、Day 2..." class="w-full min-h-[40px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm" />
         </div>
       </div>
       <div class="space-y-2">
-        <p class="text-xs font-semibold text-slate-600">教材項目</p>
+        <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">教材項目</p>
         <div id="edit-rec-mat-tags" class="flex flex-wrap gap-1.5"></div>
         <div id="edit-rec-mat-inputs" class="space-y-1.5"></div>
       </div>
       <div class="space-y-2">
-        <p class="text-xs font-semibold text-slate-600">作業項目</p>
+        <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">作業項目</p>
         <div id="edit-rec-hw-tags" class="flex flex-wrap gap-1.5"></div>
         <div id="edit-rec-hw-inputs" class="space-y-1.5"></div>
       </div>
       <div>
-        <label class="block text-xs font-semibold text-slate-600 mb-1">備註</label>
-        <input type="text" id="edit-rec-note" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">備註</label>
+        <input type="text" id="edit-rec-note" class="w-full min-h-[40px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm" />
       </div>
-      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-        <button type="button" onclick="closeEditRecordModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">取消</button>
-        <button type="button" onclick="saveEditedRecord()" class="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl">儲存修改</button>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <button type="button" onclick="closeEditRecordModal()" class="min-h-[40px] px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl">取消</button>
+        <button type="button" onclick="saveEditedRecord()" class="min-h-[40px] px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl">儲存修改</button>
       </div>
     </div>
   </div>
 
   <!-- 編輯單筆級數課綱 Modal -->
   <div id="edit-syl-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
-    <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-xl border border-slate-100 fade-in space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 id="edit-syl-modal-title" class="text-base font-bold text-slate-800">編輯課綱</h3>
-        <button type="button" onclick="closeEditSylModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">✕</button>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-xl border border-slate-100 dark:border-slate-800 fade-in space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <h3 id="edit-syl-modal-title" class="text-base font-bold text-slate-800 dark:text-slate-100">編輯課綱</h3>
+        <button type="button" onclick="closeEditSylModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-2">✕</button>
       </div>
       <div>
-        <label for="edit-syl-lesson" class="block text-xs font-semibold text-slate-600 mb-1">課次標籤</label>
-        <input type="text" id="edit-syl-lesson" placeholder="如 Day 1、Lesson 2..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+        <label for="edit-syl-lesson" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">課次標籤</label>
+        <input type="text" id="edit-syl-lesson" placeholder="如 Day 1、Lesson 2..." class="w-full min-h-[40px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm" />
       </div>
       <div class="space-y-2">
-        <p class="text-xs font-semibold text-slate-600">教材進度</p>
+        <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">教材進度</p>
         <div id="edit-syl-mat-tags" class="flex flex-wrap gap-1.5"></div>
         <div id="edit-syl-mat-inputs" class="space-y-1.5"></div>
       </div>
       <div class="space-y-2">
-        <p class="text-xs font-semibold text-slate-600">作業</p>
+        <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">作業</p>
         <div id="edit-syl-hw-tags" class="flex flex-wrap gap-1.5"></div>
         <div id="edit-syl-hw-inputs" class="space-y-1.5"></div>
       </div>
       <div>
-        <label class="block text-xs font-semibold text-slate-600 mb-1">備註</label>
-        <input type="text" id="edit-syl-note" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">備註</label>
+        <input type="text" id="edit-syl-note" class="w-full min-h-[40px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm" />
       </div>
-      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-        <button type="button" onclick="closeEditSylModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">取消</button>
-        <button type="button" onclick="saveEditedSyllabus()" class="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl">儲存課綱</button>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <button type="button" onclick="closeEditSylModal()" class="min-h-[40px] px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl">取消</button>
+        <button type="button" onclick="saveEditedSyllabus()" class="min-h-[40px] px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl">儲存課綱</button>
       </div>
     </div>
   </div>
 
   <!-- Toast 輕量提示 -->
-  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
-    <div class="bg-slate-800 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 whitespace-nowrap">
-      <span id="toast-icon">✅</span>
+  <div id="toast" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+    <div class="bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 whitespace-nowrap">
+      <span id="toast-icon">✓</span>
       <span id="toast-text">已完成</span>
     </div>
   </div>
 
   <script>
+    // =========================================================================
+    // 0. 顯示模式（淺色 / 深色 / 跟隨系統）
+    // =========================================================================
+    const THEME_KEY = 'makeup_tracker_theme';
+    let currentThemeMode = 'system';
+
+    function initThemeMode() {
+      try {
+        currentThemeMode = localStorage.getItem(THEME_KEY) || 'system';
+      } catch (e) {
+        currentThemeMode = 'system';
+      }
+      applyThemeMode(currentThemeMode);
+
+      if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+          if (currentThemeMode === 'system') applyThemeMode('system');
+        });
+      }
+    }
+
+    function cycleThemeMode() {
+      const order = ['system', 'light', 'dark'];
+      const next = order[(order.indexOf(currentThemeMode) + 1) % order.length];
+      currentThemeMode = next;
+      try {
+        localStorage.setItem(THEME_KEY, next);
+      } catch (e) {}
+      applyThemeMode(next);
+      const names = { system: '跟隨系統', light: '淺色模式', dark: '深色模式' };
+      showToast(`已切換為${names[next]}`, '');
+    }
+
+    function applyThemeMode(mode) {
+      const isDark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.toggle('dark', isDark);
+
+      const metaTheme = document.getElementById('meta-theme-color');
+      if (metaTheme) metaTheme.setAttribute('content', isDark ? '#0f172a' : '#ffffff');
+
+      const labels = { system: '系統', light: '淺色', dark: '深色' };
+      const sunSvg = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>`;
+      const moonSvg = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>`;
+      const sysSvg = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>`;
+      const iconHtml = mode === 'dark' ? moonSvg : (mode === 'light' ? sunSvg : sysSvg);
+
+      document.querySelectorAll('.theme-mode-icon').forEach(el => { el.innerHTML = iconHtml; });
+      document.querySelectorAll('.theme-mode-label').forEach(el => { el.textContent = labels[mode] || '系統'; });
+    }
+
+    // 簡化教材重複前綴（例如 Reader 裡的 PF Story 1 -> Story 1、Phonics 裡的 FP2 U7 -> U7）
+    function formatItemDetail(key, unit, page) {
+      let cleanUnit = String(unit || '').trim();
+      if (key === 'Reader') cleanUnit = cleanUnit.replace(/^PF\s+/i, '');
+      if (key === 'Phonics') cleanUnit = cleanUnit.replace(/^FP\d*\s+/i, '');
+      return [cleanUnit, String(page || '').trim()].filter(Boolean).join(' ');
+    }
+
     // =========================================================================
     // 1. 常數與固定教材作業定義
     // =========================================================================
@@ -1109,7 +1242,6 @@
         records: Array.isArray(raw.records) ? raw.records : []
       };
 
-      // 若舊版 classes 內有未收錄於 levels 的級數，補入 levels
       data.classes = data.classes.map(c => ({
         id: c.id || generateId('cls'),
         name: c.name || '未命名班級',
@@ -1162,7 +1294,6 @@
         };
       });
 
-      // 首次升級自動補入 TEPI04 (25堂課綱)，不覆蓋既有班級與紀錄
       if (!data.seededTepi04) {
         if (!data.levels.includes('TEPI04')) {
           data.levels.push('TEPI04');
@@ -1196,11 +1327,11 @@
     let syllabusImportTab = 'pdf';
     let manualSylItems = {};
     let parsedSyllabusPreview = [];
-    let lastShaneRows = null; // 暫存 Shane 6 欄解析結果，支援切換勾選即時重算
+    let lastShaneRows = null;
     let editingSylId = null;
     let editSylItems = {};
-
-    // 編輯補課紀錄狀態
+    let expandedSylIds = new Set();
+    let expandedHwRecords = new Set();
     let editingRecordId = null;
     let editRecItems = {};
 
@@ -1221,7 +1352,6 @@
         console.error('讀取本機資料失敗', e);
       }
       const def = createDefaultData();
-      // Pass skipUI = true during initialization so saveData won't touch appData or toastTimer before they are initialized
       saveData(def, true);
       return def;
     }
@@ -1231,7 +1361,7 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       } catch (e) {
         if (!skipUI) {
-          showToast('儲存失敗，請確認瀏覽器空間', '⚠️');
+          showToast('儲存失敗，請確認瀏覽器空間', '');
         } else {
           console.error('初始化儲存資料失敗', e);
         }
@@ -1257,7 +1387,7 @@
         .replace(/'/g, '&#39;');
     }
 
-    function showToast(text, icon = '✅') {
+    function showToast(text, icon = '✓') {
       const el = document.getElementById('toast');
       const iconEl = document.getElementById('toast-icon');
       const textEl = document.getElementById('toast-text');
@@ -1275,8 +1405,7 @@
       }, 2600);
     }
 
-    // 使用 textarea + document.execCommand('copy') 以相容 iFrame 環境
-    function copyTextToClipboard(text, successMsg = '已複製通知文字，可直接貼到 LINE！') {
+    function copyTextToClipboard(text, successMsg = '已複製通知文字，可直接貼到 LINE') {
       try {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -1290,13 +1419,13 @@
         const ok = document.execCommand('copy');
         document.body.removeChild(ta);
         if (ok) {
-          showToast(successMsg, '📋');
+          showToast(successMsg, '✓');
         } else {
-          showToast('複製失敗，請手動選取複製', '⚠️');
+          showToast('複製失敗，請手動選取複製', '!');
         }
       } catch (err) {
         console.error('複製失敗', err);
-        showToast('複製失敗，請手動選取複製', '⚠️');
+        showToast('複製失敗，請手動選取複製', '!');
       }
     }
 
@@ -1322,10 +1451,10 @@
       ).size;
 
       container.innerHTML = `
-        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80">🔴 待約 ${pendingCnt}</span>
-        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">🟡 已約 ${scheduledCnt}</span>
-        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80">👤 待補學生 ${unfinishedStudents}</span>
-        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">🟢 已完成 ${doneCnt}</span>
+        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/70">🔴 待約 ${pendingCnt}</span>
+        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70">🟡 已約 ${scheduledCnt}</span>
+        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70">待補學生 ${unfinishedStudents}</span>
+        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70">🟢 完成 ${doneCnt}</span>
       `;
     }
 
@@ -1334,16 +1463,28 @@
       const tabs = ['tracking', 'entry', 'syllabus', 'settings'];
       tabs.forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
+        const mobBtn = document.getElementById(`mob-tab-${t}`);
         const view = document.getElementById(`view-${t}`);
-        if (!btn || !view) return;
-        if (t === tab) {
-          btn.classList.add('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
-          btn.classList.remove('text-slate-600');
-          view.classList.remove('hidden');
-        } else {
-          btn.classList.remove('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
-          btn.classList.add('text-slate-600');
-          view.classList.add('hidden');
+        if (btn) {
+          if (t === tab) {
+            btn.classList.add('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-xs', 'font-semibold');
+            btn.classList.remove('text-slate-600', 'dark:text-slate-400');
+          } else {
+            btn.classList.remove('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-xs', 'font-semibold');
+            btn.classList.add('text-slate-600', 'dark:text-slate-400');
+          }
+        }
+        if (mobBtn) {
+          if (t === tab) {
+            mobBtn.classList.add('text-brand-600', 'dark:text-brand-400', 'font-bold');
+            mobBtn.classList.remove('text-slate-500', 'dark:text-slate-400');
+          } else {
+            mobBtn.classList.remove('text-brand-600', 'dark:text-brand-400', 'font-bold');
+            mobBtn.classList.add('text-slate-500', 'dark:text-slate-400');
+          }
+        }
+        if (view) {
+          view.classList.toggle('hidden', t !== tab);
         }
       });
 
@@ -1351,6 +1492,7 @@
       else if (tab === 'entry') initEntryView();
       else if (tab === 'syllabus') renderSyllabusView();
       else if (tab === 'settings') renderSettingsView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     // 通用確認對話框
@@ -1372,13 +1514,12 @@
       }
 
       btn.textContent = btnText;
-      btn.className = `px-4 py-2 text-sm font-semibold text-white rounded-xl transition-colors ${btnClass}`;
+      btn.className = `min-h-[40px] px-4 py-2 text-sm font-semibold text-white rounded-xl transition-colors ${btnClass}`;
       confirmCallback = onConfirm;
       btn.onclick = () => {
         const cb = confirmCallback;
         confirmCallback = null;
         try {
-          // 先執行 callback，確保能讀取 extraHtml 內的核取方塊狀態
           if (typeof cb === 'function') cb();
         } finally {
           closeConfirmModal();
@@ -1422,7 +1563,7 @@
     function submitPromptModal() {
       const val = (document.getElementById('prompt-modal-input').value || '').trim();
       if (!val) {
-        showToast('請輸入名稱', '⚠️');
+        showToast('請輸入名稱', '!');
         return;
       }
       const cb = promptCallback;
@@ -1443,6 +1584,14 @@
       renderTrackingView();
     }
 
+    function toggleRecordItemDone(recId, itemIdx) {
+      const rec = appData.records.find(r => r.id === recId);
+      if (!rec || !rec.items || !rec.items[itemIdx]) return;
+      rec.items[itemIdx].done = !rec.items[itemIdx].done;
+      saveData();
+      renderTrackingView();
+    }
+
     function renderTrackingView() {
       if (filterClassId !== 'all' && !appData.classes.some(c => c.id === filterClassId)) {
         filterClassId = 'all';
@@ -1453,9 +1602,9 @@
       const totalUnfinished = appData.records.filter(r => r.status !== 'done').length;
       const allActive = filterClassId === 'all';
       const classPillsHtml = [
-        `<button type="button" onclick="setFilterClass('all')" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-all flex items-center gap-1.5 ${allActive ? 'bg-brand-600 text-white border-brand-600 shadow-xs' : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-brand-300'}">
+        `<button type="button" onclick="setFilterClass('all')" class="min-h-[38px] px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-all flex items-center gap-1.5 ${allActive ? 'bg-brand-600 text-white border-brand-600 shadow-xs' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-300'}">
           <span>全部班級</span>
-          <span class="px-1.5 py-0.2 rounded-full text-[11px] ${allActive ? 'bg-white/25 text-white' : 'bg-slate-200 text-slate-600'}">${totalUnfinished}</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[11px] ${allActive ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${totalUnfinished}</span>
         </button>`
       ];
 
@@ -1463,9 +1612,9 @@
         const active = filterClassId === c.id;
         const cnt = appData.records.filter(r => r.classId === c.id && r.status !== 'done').length;
         classPillsHtml.push(`
-          <button type="button" onclick="setFilterClass('${escapeHtml(c.id)}')" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-all flex items-center gap-1.5 ${active ? 'bg-brand-600 text-white border-brand-600 shadow-xs' : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-brand-300'}">
+          <button type="button" onclick="setFilterClass('${escapeHtml(c.id)}')" class="min-h-[38px] px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-all flex items-center gap-1.5 ${active ? 'bg-brand-600 text-white border-brand-600 shadow-xs' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-300'}">
             <span>${escapeHtml(c.name)}</span>
-            <span class="px-1.5 py-0.2 rounded-full text-[11px] ${active ? 'bg-white/25 text-white' : (cnt > 0 ? 'bg-rose-100 text-rose-700' : 'bg-slate-200 text-slate-500')}">${cnt}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[11px] ${active ? 'bg-white/25 text-white' : (cnt > 0 ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-500')}">${cnt}</span>
           </button>
         `);
       });
@@ -1492,11 +1641,11 @@
         const btn = document.getElementById(`filter-status-${st}`);
         if (!btn) return;
         if (filterStatus === st) {
-          btn.classList.add('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
-          btn.classList.remove('text-slate-600');
+          btn.classList.add('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-xs', 'font-semibold');
+          btn.classList.remove('text-slate-600', 'dark:text-slate-400');
         } else {
-          btn.classList.remove('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
-          btn.classList.add('text-slate-600');
+          btn.classList.remove('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-xs', 'font-semibold');
+          btn.classList.add('text-slate-600', 'dark:text-slate-400');
         }
       });
 
@@ -1555,10 +1704,9 @@
       const container = document.getElementById('student-cards-container');
       if (groups.length === 0) {
         container.innerHTML = `
-          <div class="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center space-y-2">
-            <div class="text-3xl">🎉</div>
-            <p class="text-sm font-semibold text-slate-700">目前篩選條件下沒有補課紀錄</p>
-            <p class="text-xs text-slate-400">可切換上方狀態篩選為「全部」，或前往「➕ 批次請假」新增紀錄。</p>
+          <div class="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-10 text-center space-y-2">
+            <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">目前篩選條件下沒有補課紀錄</p>
+            <p class="text-xs text-slate-400">可切換上方狀態篩選為「全部」，或前往「批次請假」新增紀錄。</p>
           </div>
         `;
         return;
@@ -1568,11 +1716,11 @@
         const expanded = expandedStudents.has(g.key);
         const unfinishedCnt = g.records.filter(r => r.status !== 'done').length;
         const badgeHtml = unfinishedCnt > 0
-          ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">待補 ${unfinishedCnt} 堂</span>`
-          : `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">已全部補完</span>`;
+          ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">待補 ${unfinishedCnt} 堂</span>`
+          : `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">已全部補完</span>`;
 
         const recordsHtml = expanded ? `
-          <div class="border-t border-slate-100 bg-slate-50/60 p-3.5 sm:p-4 space-y-3">
+          <div class="border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-3.5 sm:p-4 space-y-3">
             ${g.records.map(rec => {
               const indexedItems = (rec.items || []).map((it, idx) => ({ it, idx }));
               const coreItems = indexedItems.filter(x => isMaterialKey(x.it.key));
@@ -1581,86 +1729,111 @@
               const allCoreDone = coreItems.length > 0 && coreDone === coreItems.length;
 
               const statusBorder = rec.status === 'done'
-                ? 'border-emerald-200 bg-emerald-50/20'
-                : (rec.status === 'scheduled' ? 'border-amber-200 bg-white' : 'border-slate-200 bg-white');
+                ? 'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/20 dark:bg-emerald-950/20'
+                : (rec.status === 'scheduled' ? 'border-amber-200 dark:border-amber-800/70 bg-white dark:bg-slate-900' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900');
+
+              const coreHtml = coreItems.length > 0 ? `
+                <div class="space-y-1.5">
+                  <p class="text-[11px] font-bold text-brand-700 dark:text-brand-400 uppercase tracking-wide">Class Texts（補課核心）</p>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    ${coreItems.map(({ it, idx }) => {
+                      const detail = formatItemDetail(it.key, it.unit, it.page);
+                      return `
+                        <label class="flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-colors ${it.done ? 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-400' : 'bg-brand-50/40 dark:bg-brand-950/30 border-brand-200/70 dark:border-brand-800/60 text-slate-800 dark:text-slate-100 hover:bg-brand-50'}">
+                          <input type="checkbox" ${it.done ? 'checked' : ''} onchange="toggleRecordItemDone('${rec.id}', ${idx})" class="w-4 h-4 mt-0.5 rounded shrink-0" />
+                          <span class="text-xs sm:text-sm leading-snug ${it.done ? 'line-through' : ''}">
+                            <b>${escapeHtml(it.key)}</b>${detail ? ' ' + escapeHtml(detail) : ''}
+                          </span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : '';
+
+              const hwExpanded = expandedHwRecords.has(rec.id);
+              const hwDoneCnt = hwItems.filter(x => x.it.done).length;
+              const hwHtml = hwItems.length > 0 ? `
+                <div class="pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                  <button type="button" onclick="toggleRecordHwExpand('${rec.id}')" class="w-full min-h-[36px] flex items-center justify-between text-left px-2 py-1 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
+                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">作業與拼字（${hwDoneCnt}/${hwItems.length}）</span>
+                    <span class="text-xs font-medium text-brand-600 dark:text-brand-400">${hwExpanded ? '收合' : '展開'}</span>
+                  </button>
+                  ${hwExpanded ? `
+                    <div class="flex flex-wrap gap-1.5 mt-1.5 px-1">
+                      ${hwItems.map(({ it, idx }) => {
+                        const detail = formatItemDetail(it.key, it.unit, it.page);
+                        return `
+                          <label class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border cursor-pointer text-xs transition-colors ${it.done ? 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 line-through' : 'bg-emerald-50/60 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70 text-emerald-900 dark:text-emerald-200'}">
+                            <input type="checkbox" ${it.done ? 'checked' : ''} onchange="toggleRecordItemDone('${rec.id}', ${idx})" class="w-4 h-4 rounded shrink-0" />
+                            <span><b>${escapeHtml(it.key)}</b>${detail ? ' ' + escapeHtml(detail) : ''}</span>
+                          </label>
+                        `;
+                      }).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              ` : '';
 
               return `
                 <div class="rounded-xl border ${statusBorder} p-3.5 space-y-3 shadow-xs">
                   <!-- 單堂頂部列 -->
-                  <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-100">
+                  <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                     <div class="flex flex-wrap items-center gap-2">
-                      <span class="text-sm font-bold text-slate-800">📅 ${escapeHtml(rec.date)}</span>
+                      <span class="text-sm font-bold text-slate-800 dark:text-slate-100">${escapeHtml(rec.date)}</span>
                       ${rec.lesson ? `<span class="px-2 py-0.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">${escapeHtml(rec.lesson)}</span>` : ''}
-                      ${coreItems.length > 0 ? `<span class="px-2 py-0.5 rounded-lg text-xs font-semibold border ${allCoreDone ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-brand-50 text-brand-700 border-brand-200'}">核心教材 ${coreDone}/${coreItems.length}</span>` : ''}
+                      ${coreItems.length > 0 ? `<span class="px-2 py-0.5 rounded-lg text-xs font-semibold border ${allCoreDone ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' : 'bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border-brand-200 dark:border-brand-800'}">核心教材 ${coreDone}/${coreItems.length}</span>` : ''}
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                      <select onchange="onChangeRecordStatus('${rec.id}', this.value)" class="text-xs font-semibold rounded-lg px-2.5 py-1.5 border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                      <select onchange="onChangeRecordStatus('${rec.id}', this.value)" class="min-h-[38px] text-xs font-semibold rounded-lg px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500">
                         <option value="pending" ${rec.status === 'pending' ? 'selected' : ''}>🔴 待約補課</option>
                         <option value="scheduled" ${rec.status === 'scheduled' ? 'selected' : ''}>🟡 已約補課</option>
                         <option value="done" ${rec.status === 'done' ? 'selected' : ''}>🟢 已完成</option>
                       </select>
                       ${rec.status === 'scheduled' || rec.scheduledAt ? `
-                        <input type="text" value="${escapeHtml(rec.scheduledAt || '')}" oninput="onChangeRecordScheduledAt('${rec.id}', this.value)" placeholder="補課時間（如 週五 16:30）" class="w-40 sm:w-44 text-xs bg-amber-50/70 border border-amber-200 rounded-lg px-2.5 py-1.5 text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                        <input type="text" id="sched-input-${rec.id}" value="${escapeHtml(rec.scheduledAt || '')}" oninput="onChangeRecordScheduledAt('${rec.id}', this.value)" placeholder="補課時間（如 週五 課前）" class="w-40 sm:w-44 min-h-[38px] text-xs bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg px-2.5 py-1.5 text-amber-900 dark:text-amber-200 focus:outline-none focus:ring-2 focus:ring-amber-400" />
                       ` : ''}
                     </div>
                   </div>
 
+                  <!-- 已約補課：快速選擇時段按鈕 -->
+                  ${rec.status === 'scheduled' || rec.scheduledAt ? `
+                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5 pb-1">
+                      <span class="text-[11px] font-semibold text-amber-700 dark:text-amber-300 mr-0.5">快選：</span>
+                      ${['週一','週二','週三','週四','週五'].map(d => {
+                        const active = (rec.scheduledAt || '').includes(d);
+                        return `<button type="button" onclick="pickScheduledDay('${rec.id}', '${d}')" class="min-h-[30px] px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-colors ${active ? 'bg-amber-500 text-white border-amber-500' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-300'}">${d}</button>`;
+                      }).join('')}
+                      <span class="text-slate-300 dark:text-slate-700 mx-0.5">|</span>
+                      ${['課前','課後'].map(slot => {
+                        const active = (rec.scheduledAt || '').includes(slot);
+                        return `<button type="button" onclick="pickScheduledSlot('${rec.id}', '${slot}')" class="min-h-[30px] px-2.5 py-0.5 rounded-md text-[11px] font-semibold border transition-colors ${active ? 'bg-amber-500 text-white border-amber-500' : 'bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800 hover:bg-amber-100'}">${slot}</button>`;
+                      }).join('')}
+                      <button type="button" onclick="setScheduledPreset('${rec.id}', '週三下午')" class="min-h-[30px] px-2.5 py-0.5 rounded-md text-[11px] font-semibold border transition-colors ${(rec.scheduledAt || '').trim() === '週三下午' ? 'bg-amber-500 text-white border-amber-500' : 'bg-amber-50/70 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800 hover:bg-amber-100'}">週三下午</button>
+                    </div>
+                  ` : ''}
+
                   <!-- 核心已補完快速標記按鈕 -->
                   ${allCoreDone && rec.status !== 'done' ? `
-                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <span class="text-xs font-semibold text-emerald-800">✨ 本堂核心教材（Class Texts）已全部勾選完成！</span>
-                      <button type="button" onclick="markRecordDone('${rec.id}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors shrink-0">
+                    <div class="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <span class="text-xs font-semibold text-emerald-800 dark:text-emerald-200">本堂核心教材（Class Texts）已全部勾選完成</span>
+                      <button type="button" onclick="markRecordDone('${rec.id}')" class="min-h-[36px] px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors shrink-0">
                         ✓ 核心已補完・標記完成
                       </button>
                     </div>
                   ` : ''}
 
-                  <!-- 核心教材清單 (Class Texts) -->
-                  ${coreItems.length > 0 ? `
-                    <div class="space-y-1.5">
-                      <p class="text-[11px] font-bold text-brand-700 uppercase tracking-wide">Class Texts（補課核心）</p>
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        ${coreItems.map(({ it, idx }) => {
-                          const detail = [it.unit, it.page].filter(Boolean).join(' ');
-                          return `
-                            <label class="flex items-start gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${it.done ? 'bg-slate-50 border-slate-200 text-slate-400' : 'bg-brand-50/40 border-brand-200/70 text-slate-800 hover:bg-brand-50'}">
-                              <input type="checkbox" ${it.done ? 'checked' : ''} onchange="toggleRecordItemDone('${rec.id}', ${idx})" class="w-4 h-4 mt-0.5 rounded shrink-0" />
-                              <span class="text-xs leading-snug ${it.done ? 'line-through' : ''}">
-                                <b class="${it.done ? 'text-slate-400' : 'text-brand-800'}">${escapeHtml(it.key)}</b>${detail ? ' ' + escapeHtml(detail) : ''}
-                              </span>
-                            </label>
-                          `;
-                        }).join('')}
-                      </div>
-                    </div>
-                  ` : `<p class="text-xs text-slate-400 italic">（本堂無 Class Texts 項目，請參考備註或考試/活動安排）</p>`}
-
-                  <!-- 作業與拼字清單 (Homework / Spelling) -->
-                  ${hwItems.length > 0 ? `
-                    <div class="space-y-1.5 pt-1">
-                      <p class="text-[11px] font-bold text-emerald-700">Homework / Spelling（作業與拼字）</p>
-                      <div class="flex flex-wrap gap-1.5">
-                        ${hwItems.map(({ it, idx }) => {
-                          const detail = [it.unit, it.page].filter(Boolean).join(' ');
-                          return `
-                            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer text-xs transition-colors ${it.done ? 'bg-slate-50 border-slate-200 text-slate-400 line-through' : 'bg-emerald-50/60 border-emerald-200 text-emerald-900 hover:bg-emerald-50'}">
-                              <input type="checkbox" ${it.done ? 'checked' : ''} onchange="toggleRecordItemDone('${rec.id}', ${idx})" class="w-3.5 h-3.5 rounded shrink-0" />
-                              <span><b>${escapeHtml(it.key)}</b>${detail ? ' ' + escapeHtml(detail) : ''}</span>
-                            </label>
-                          `;
-                        }).join('')}
-                      </div>
-                    </div>
-                  ` : ''}
+                  ${coreHtml}
+                  ${hwHtml}
 
                   <!-- 備註 -->
-                  ${rec.note ? `<p class="text-xs text-amber-800 bg-amber-50/80 border border-amber-200/70 rounded-lg px-2.5 py-1.5">📌 ${escapeHtml(rec.note)}</p>` : ''}
+                  ${rec.note ? `<p class="text-xs text-amber-800 dark:text-amber-200 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/70 rounded-lg px-2.5 py-1.5">備註：${escapeHtml(rec.note)}</p>` : ''}
 
                   <!-- 底部操作按鈕 -->
-                  <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
-                    <button type="button" onclick="copySingleRecordNotice('${rec.id}')" class="px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors">📋 複製通知</button>
-                    <button type="button" onclick="openEditRecordModal('${rec.id}')" class="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">✏️ 編輯</button>
-                    <button type="button" onclick="confirmDeleteRecord('${rec.id}')" class="px-2.5 py-1.5 text-xs font-medium text-rose-500 hover:bg-rose-50 rounded-lg transition-colors">🗑️ 刪除</button>
+                  <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" onclick="copySingleRecordNotice('${rec.id}')" class="min-h-[38px] px-3 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 rounded-lg transition-colors">複製通知</button>
+                    <button type="button" onclick="openEditRecordModal('${rec.id}')" class="min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">編輯</button>
+                    <button type="button" onclick="confirmDeleteRecord('${rec.id}')" class="min-h-[38px] px-3 py-1.5 text-xs font-medium text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors">刪除</button>
                   </div>
                 </div>
               `;
@@ -1669,18 +1842,18 @@
         ` : '';
 
         return `
-          <article class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden fade-in">
-            <div onclick="toggleExpandStudentByIdx(${gIdx})" class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/80 transition-colors">
+          <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden fade-in transition-colors">
+            <div onclick="toggleExpandStudentByIdx(${gIdx})" class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors">
               <div class="flex items-center gap-3 flex-wrap">
                 <span class="text-slate-400 text-xs transition-transform ${expanded ? 'rotate-90' : ''}">▶</span>
-                <h3 class="text-base font-bold text-slate-800">${escapeHtml(g.studentName)}</h3>
-                <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold">${escapeHtml(g.className)}</span>
-                ${g.level ? `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold">${escapeHtml(g.level)}</span>` : ''}
+                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">${escapeHtml(g.studentName)}</h3>
+                <span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold">${escapeHtml(g.className)}</span>
+                ${g.level ? `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70 text-xs font-semibold">${escapeHtml(g.level)}</span>` : ''}
                 ${badgeHtml}
               </div>
               <div class="flex items-center gap-2 pl-5 sm:pl-0">
-                <button type="button" onclick="event.stopPropagation(); copyStudentGroupNotice(${gIdx})" class="px-3 py-1.5 text-xs font-semibold bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 rounded-xl transition-colors whitespace-nowrap">
-                  ${unfinishedCnt > 1 ? `📋 複製全部待補 (${unfinishedCnt}堂)` : '📋 複製通知'}
+                <button type="button" onclick="event.stopPropagation(); copyStudentGroupNotice(${gIdx})" class="min-h-[38px] px-3 py-1.5 text-xs font-semibold bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 rounded-xl transition-colors whitespace-nowrap">
+                  ${unfinishedCnt > 1 ? `複製全部待補 (${unfinishedCnt}堂)` : '複製通知'}
                 </button>
                 <span class="text-xs text-slate-400 font-medium">${expanded ? '收合' : '展開'}</span>
               </div>
@@ -1699,20 +1872,9 @@
       renderTrackingView();
     }
 
-    function toggleRecordItemDone(recId, itemIdx) {
-      const rec = appData.records.find(r => r.id === recId);
-      if (!rec || !rec.items || !rec.items[itemIdx]) return;
-      rec.items[itemIdx].done = !rec.items[itemIdx].done;
-
-      const allDone = rec.items.length > 0 && rec.items.every(i => i.done);
-      if (allDone && rec.status !== 'done') {
-        rec.status = 'done';
-        showToast('太棒了！本堂課所有項目已補完並歸檔', '🎉');
-      } else if (!allDone && rec.status === 'done') {
-        rec.status = rec.scheduledAt ? 'scheduled' : 'pending';
-      }
-
-      saveData();
+    function toggleRecordHwExpand(recId) {
+      if (expandedHwRecords.has(recId)) expandedHwRecords.delete(recId);
+      else expandedHwRecords.add(recId);
       renderTrackingView();
     }
 
@@ -1722,7 +1884,7 @@
       rec.status = 'done';
       saveData();
       renderTrackingView();
-      showToast('已標記為完成！', '✅');
+      showToast('已標記為完成', '✓');
     }
 
     function onChangeRecordStatus(recId, newStatus) {
@@ -1732,7 +1894,7 @@
       saveData();
       renderTrackingView();
       const labels = { pending: '待約補課', scheduled: '已約補課', done: '已完成' };
-      showToast(`狀態已更新為「${labels[newStatus] || newStatus}」`, '✅');
+      showToast(`狀態已更新為「${labels[newStatus] || newStatus}」`, '✓');
     }
 
     function onChangeRecordScheduledAt(recId, value) {
@@ -1740,6 +1902,34 @@
       if (!rec) return;
       rec.scheduledAt = value;
       saveData();
+    }
+
+    function pickScheduledDay(recId, day) {
+      const rec = appData.records.find(r => r.id === recId);
+      if (!rec) return;
+      const cur = (rec.scheduledAt || '').trim();
+      const slotMatch = cur.match(/課前|課後|下午|上午|晚上/);
+      rec.scheduledAt = slotMatch ? `${day} ${slotMatch[0]}` : day;
+      saveData();
+      renderTrackingView();
+    }
+
+    function pickScheduledSlot(recId, slot) {
+      const rec = appData.records.find(r => r.id === recId);
+      if (!rec) return;
+      const cur = (rec.scheduledAt || '').trim();
+      const dayMatch = cur.match(/週[一二三四五]/);
+      rec.scheduledAt = dayMatch ? `${dayMatch[0]} ${slot}` : slot;
+      saveData();
+      renderTrackingView();
+    }
+
+    function setScheduledPreset(recId, preset) {
+      const rec = appData.records.find(r => r.id === recId);
+      if (!rec) return;
+      rec.scheduledAt = preset;
+      saveData();
+      renderTrackingView();
     }
 
     function confirmDeleteRecord(recId) {
@@ -1752,7 +1942,7 @@
           appData.records = appData.records.filter(r => r.id !== recId);
           saveData();
           renderTrackingView();
-          showToast('已刪除補課紀錄', '🗑️');
+          showToast('已刪除補課紀錄', '✓');
         },
         '確認刪除',
         'bg-rose-600 hover:bg-rose-700'
@@ -1770,7 +1960,7 @@
         const lessonTag = rec.lesson ? `（${rec.lesson}）` : '';
         const prefix = recs.length > 1 ? `【第 ${i + 1} 堂】` : '';
         lines.push(`${prefix}📅 ${rec.date}${lessonTag}｜狀態：${statusText[rec.status] || '待約補課'}`);
-        if (rec.scheduledAt) lines.push(`🕒 約定補課時間：${rec.scheduledAt}`);
+        if (rec.scheduledAt) lines.push(`▸ 約定補課時間：${rec.scheduledAt}`);
 
         const core = (rec.items || []).filter(it => isMaterialKey(it.key));
         const hw = (rec.items || []).filter(it => !isMaterialKey(it.key));
@@ -1778,14 +1968,14 @@
         if (core.length > 0) {
           lines.push('▸ 課程教材（Class Texts）：');
           core.forEach(it => {
-            const detail = [it.unit, it.page].filter(Boolean).join(' ');
+            const detail = formatItemDetail(it.key, it.unit, it.page);
             lines.push(`  ${it.done ? '✅' : '☐'} ${it.key}${detail ? ' ' + detail : ''}`);
           });
         }
         if (hw.length > 0) {
           lines.push('▸ 作業與拼字（Homework / Spelling）：');
           hw.forEach(it => {
-            const detail = [it.unit, it.page].filter(Boolean).join(' ');
+            const detail = formatItemDetail(it.key, it.unit, it.page);
             lines.push(`  ${it.done ? '✅' : '☐'} ${it.key}${detail ? ' ' + detail : ''}`);
           });
         }
@@ -1849,25 +2039,25 @@
     function renderEditRecItemsUI() {
       document.getElementById('edit-rec-mat-tags').innerHTML = MATERIAL_KEYS.map(k => {
         const active = Boolean(editRecItems[k]);
-        return `<button type="button" onclick="toggleEditRecItem('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : '+ '}${k}</button>`;
+        return `<button type="button" onclick="toggleEditRecItem('${k}')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${active ? '✓ ' : '+ '}${k}</button>`;
       }).join('');
       document.getElementById('edit-rec-mat-inputs').innerHTML = MATERIAL_KEYS.filter(k => editRecItems[k]).map(k => `
         <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-center">
-          <span class="text-xs font-bold text-brand-700 sm:w-24 shrink-0">${k}</span>
-          <input type="text" value="${escapeHtml(editRecItems[k].unit)}" oninput="editRecItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
-          <input type="text" value="${escapeHtml(editRecItems[k].page)}" oninput="editRecItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+          <span class="text-xs font-bold text-brand-700 dark:text-brand-400 sm:w-24 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(editRecItems[k].unit)}" oninput="editRecItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+          <input type="text" value="${escapeHtml(editRecItems[k].page)}" oninput="editRecItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
         </div>
       `).join('');
 
       document.getElementById('edit-rec-hw-tags').innerHTML = HOMEWORK_KEYS.map(k => {
         const active = Boolean(editRecItems[k]);
-        return `<button type="button" onclick="toggleEditRecItem('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : '+ '}${k}</button>`;
+        return `<button type="button" onclick="toggleEditRecItem('${k}')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${active ? '✓ ' : '+ '}${k}</button>`;
       }).join('');
       document.getElementById('edit-rec-hw-inputs').innerHTML = HOMEWORK_KEYS.filter(k => editRecItems[k]).map(k => `
         <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-center">
-          <span class="text-xs font-bold text-emerald-700 sm:w-36 shrink-0">${k}</span>
-          <input type="text" value="${escapeHtml(editRecItems[k].unit)}" oninput="editRecItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
-          <input type="text" value="${escapeHtml(editRecItems[k].page)}" oninput="editRecItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+          <span class="text-xs font-bold text-emerald-700 dark:text-emerald-400 sm:w-36 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(editRecItems[k].unit)}" oninput="editRecItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+          <input type="text" value="${escapeHtml(editRecItems[k].page)}" oninput="editRecItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
         </div>
       `).join('');
     }
@@ -1877,7 +2067,7 @@
       if (!rec) return;
       const date = document.getElementById('edit-rec-date').value;
       if (!date) {
-        showToast('請選擇請假日期', '⚠️');
+        showToast('請選擇請假日期', '!');
         return;
       }
       rec.date = date;
@@ -1892,7 +2082,7 @@
       saveData();
       closeEditRecordModal();
       renderTrackingView();
-      showToast('已更新補課紀錄！', '✅');
+      showToast('已更新補課紀錄', '✓');
     }
 
     // =========================================================================
@@ -1917,20 +2107,18 @@
       const date = document.getElementById('entry-date').value;
       const cls = getClassById(classId);
 
-      // 顯示級數徽章或快速綁定提示
       const badgeEl = document.getElementById('entry-level-badge');
       if (cls && cls.level) {
-        badgeEl.innerHTML = `<span class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs sm:text-sm font-bold">級數：${escapeHtml(cls.level)}</span>`;
+        badgeEl.innerHTML = `<span class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs sm:text-sm font-bold">級數：${escapeHtml(cls.level)}</span>`;
       } else {
         badgeEl.innerHTML = `
           <div class="flex items-center gap-2">
-            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-xs font-medium">未綁定級數</span>
-            <button type="button" onclick="switchTab('settings')" class="text-xs font-semibold text-brand-600 hover:underline">前往綁定 →</button>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-medium">未綁定級數</span>
+            <button type="button" onclick="switchTab('settings')" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">前往綁定 →</button>
           </div>
         `;
       }
 
-      // 重置進度與學生勾選
       entryState.items = {};
       entryState.selectedStudentIds = new Set();
       document.getElementById('entry-lesson').value = '';
@@ -1943,9 +2131,7 @@
       const actionsEl = document.getElementById('entry-autofill-actions');
       actionsEl.innerHTML = '';
 
-      // 檢查該班級＋日期是否已有已登記紀錄
       const existingRecs = appData.records.filter(r => r.classId === classId && r.date === date);
-      // 讀取該班綁定級數的課綱庫（依課次帶入）
       const levelSyllabi = (cls && cls.level)
         ? appData.syllabi.filter(s => s.level === cls.level)
         : [];
@@ -1953,19 +2139,18 @@
       if (existingRecs.length > 0) {
         const latest = existingRecs[existingRecs.length - 1];
         applyProgressToEntry(latest.items, latest.lesson, latest.note);
-        banner.className = 'rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border bg-blue-50 border-blue-200 text-blue-900 fade-in';
-        iconEl.textContent = '📌';
+        banner.className = 'rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 fade-in';
+        iconEl.textContent = '';
         titleEl.textContent = '已帶入當日已登記進度（可直接補勾選其他請假學生）';
         descEl.textContent = `該班當日已有 ${existingRecs.length} 筆請假紀錄${latest.lesson ? ' · 課次：' + latest.lesson : ''}`;
       } else {
         banner.classList.add('hidden');
       }
 
-      // 常駐顯示「從 {level} 課綱選擇課次」下拉選單
       const pickerWrap = document.getElementById('entry-syllabus-picker-wrap');
       const pickerSelect = document.getElementById('entry-syllabus-select');
       if (cls && cls.level && levelSyllabi.length > 0) {
-        document.getElementById('entry-syllabus-picker-label').textContent = `📚 從 ${cls.level} 課綱選擇課次（${levelSyllabi.length} / ${TERM_TOTAL_DAYS} 堂）`;
+        document.getElementById('entry-syllabus-picker-label').textContent = `從 ${cls.level} 課綱選擇課次（${levelSyllabi.length} / ${TERM_TOTAL_DAYS} 堂）`;
         const sorted = [...levelSyllabi].sort((a, b) => {
           const na = parseLessonNumber(a.lesson);
           const nb = parseLessonNumber(b.lesson);
@@ -2006,16 +2191,15 @@
       if (!syl) return;
       applyProgressToEntry(syl.items, syl.lesson, syl.note);
 
-      // 顯示靛藍色訊息條
       const banner = document.getElementById('entry-autofill-banner');
-      banner.className = 'rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border bg-indigo-50 border-indigo-200 text-indigo-900 fade-in';
-      document.getElementById('entry-autofill-icon').textContent = '📚';
+      banner.className = 'rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200 fade-in';
+      document.getElementById('entry-autofill-icon').textContent = '';
       document.getElementById('entry-autofill-title').textContent = `已從 ${syl.level} 課綱帶入「${syl.lesson || '未標課次'}」進度`;
       document.getElementById('entry-autofill-desc').textContent = '您可以直接微調教材/作業或補勾選請假學生。';
       document.getElementById('entry-autofill-actions').innerHTML = '';
 
       renderEntryTagsAndInputs();
-      showToast(`已帶入「${syl.lesson || '未標課次'}」課綱進度`, '📚');
+      showToast(`已帶入「${syl.lesson || '未標課次'}」課綱進度`, '✓');
     }
 
     function clearEntryProgress(withToast = false) {
@@ -2026,7 +2210,7 @@
       const picker = document.getElementById('entry-syllabus-select');
       if (picker) picker.value = '';
       renderEntryTagsAndInputs();
-      if (withToast) showToast('已清空目前進度', '🧹');
+      if (withToast) showToast('已清空目前進度', '✓');
     }
 
     function clearEntryHomework() {
@@ -2038,7 +2222,7 @@
         }
       });
       renderEntryTagsAndInputs();
-      showToast(removed ? '已清空作業，僅保留 Class Texts！' : '目前沒有勾選作業項目', '🧹');
+      showToast(removed ? '已清空作業，僅保留 Class Texts' : '目前沒有勾選作業項目', '✓');
     }
 
     function toggleEntryItem(key) {
@@ -2048,31 +2232,29 @@
     }
 
     function renderEntryTagsAndInputs() {
-      // 教材按鈕
       document.getElementById('entry-material-tags').innerHTML = MATERIALS.map(m => {
         const active = Boolean(entryState.items[m.key]);
-        return `<button type="button" onclick="toggleEntryItem('${m.key}')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${active ? 'bg-brand-600 text-white border-brand-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:border-brand-300'}">${active ? '✓ ' : '+ '}${m.label}</button>`;
+        return `<button type="button" onclick="toggleEntryItem('${m.key}')" class="min-h-[40px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${active ? 'bg-brand-600 text-white border-brand-600 shadow-xs' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-300'}">${active ? '✓ ' : '+ '}${m.label}</button>`;
       }).join('');
 
       document.getElementById('entry-material-inputs').innerHTML = MATERIAL_KEYS.filter(k => entryState.items[k]).map(k => `
-        <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 fade-in">
-          <span class="text-sm font-bold text-brand-700 sm:w-28 shrink-0">${k}</span>
-          <input type="text" value="${escapeHtml(entryState.items[k].unit)}" oninput="entryState.items['${k}'].unit=this.value" placeholder="單元／主題（選填，如 U3、火山實驗）" class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
-          <input type="text" value="${escapeHtml(entryState.items[k].page)}" oninput="entryState.items['${k}'].page=this.value" placeholder="頁數（選填，如 P.12-15）" class="sm:w-40 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200 dark:border-slate-700 fade-in">
+          <span class="text-sm font-bold text-brand-700 dark:text-brand-400 sm:w-28 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(entryState.items[k].unit)}" oninput="entryState.items['${k}'].unit=this.value" placeholder="單元／主題（選填，如 U3、火山實驗）" class="flex-1 min-h-[40px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <input type="text" value="${escapeHtml(entryState.items[k].page)}" oninput="entryState.items['${k}'].page=this.value" placeholder="頁數（選填，如 P.12-15）" class="sm:w-40 min-h-[40px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
         </div>
       `).join('');
 
-      // 作業按鈕
       document.getElementById('entry-homework-tags').innerHTML = HOMEWORK.map(h => {
         const active = Boolean(entryState.items[h.key]);
-        return `<button type="button" onclick="toggleEntryItem('${h.key}')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'}">${active ? '✓ ' : '+ '}${h.label}</button>`;
+        return `<button type="button" onclick="toggleEntryItem('${h.key}')" class="min-h-[40px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300'}">${active ? '✓ ' : '+ '}${h.label}</button>`;
       }).join('');
 
       document.getElementById('entry-homework-inputs').innerHTML = HOMEWORK_KEYS.filter(k => entryState.items[k]).map(k => `
-        <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-emerald-50/40 p-3 rounded-xl border border-emerald-200/70 fade-in">
-          <span class="text-sm font-bold text-emerald-800 sm:w-44 shrink-0">${k}</span>
-          <input type="text" value="${escapeHtml(entryState.items[k].unit)}" oninput="entryState.items['${k}'].unit=this.value" placeholder="單元／主題（選填）" class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          <input type="text" value="${escapeHtml(entryState.items[k].page)}" oninput="entryState.items['${k}'].page=this.value" placeholder="頁數／張數（選填）" class="sm:w-40 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-emerald-50/40 dark:bg-emerald-950/30 p-3 rounded-xl border border-emerald-200/70 dark:border-emerald-800/60 fade-in">
+          <span class="text-sm font-bold text-emerald-800 dark:text-emerald-300 sm:w-44 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(entryState.items[k].unit)}" oninput="entryState.items['${k}'].unit=this.value" placeholder="單元／主題（選填）" class="flex-1 min-h-[40px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input type="text" value="${escapeHtml(entryState.items[k].page)}" oninput="entryState.items['${k}'].page=this.value" placeholder="頁數／張數（選填）" class="sm:w-40 min-h-[40px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
       `).join('');
     }
@@ -2101,17 +2283,17 @@
 
         if (disabled) {
           return `
-            <div class="p-3 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 flex items-center justify-between cursor-not-allowed">
+            <div class="min-h-[46px] p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60 text-slate-400 flex items-center justify-between cursor-not-allowed">
               <span class="text-sm font-medium truncate">${escapeHtml(stu.name)}</span>
-              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-500 shrink-0 ml-1">當日已登記</span>
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-500 shrink-0 ml-1">已登記</span>
             </div>
           `;
         }
 
         return `
-          <button type="button" onclick="toggleEntryStudent('${stu.id}')" class="p-3 rounded-xl border text-left transition-all flex items-center justify-between ${selected ? 'bg-brand-50 border-brand-500 text-brand-800 ring-1 ring-brand-500' : 'bg-white border-slate-200 text-slate-700 hover:border-brand-300'}">
+          <button type="button" onclick="toggleEntryStudent('${stu.id}')" class="min-h-[46px] p-3 rounded-xl border text-left transition-all flex items-center justify-between ${selected ? 'bg-brand-50 dark:bg-brand-950/60 border-brand-500 text-brand-800 dark:text-brand-200 ring-1 ring-brand-500' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-brand-300'}">
             <span class="text-sm font-semibold truncate">${escapeHtml(stu.name)}</span>
-            <span class="w-5 h-5 rounded-full flex items-center justify-center text-xs shrink-0 ml-1 ${selected ? 'bg-brand-600 text-white' : 'border border-slate-300'}">${selected ? '✓' : ''}</span>
+            <span class="w-5 h-5 rounded-full flex items-center justify-center text-xs shrink-0 ml-1 ${selected ? 'bg-brand-600 text-white' : 'border border-slate-300 dark:border-slate-600'}">${selected ? '✓' : ''}</span>
           </button>
         `;
       }).join('');
@@ -2161,11 +2343,11 @@
       const cls = getClassById(classId);
 
       if (!cls || !date) {
-        showToast('請選擇班級與請假日期', '⚠️');
+        showToast('請選擇班級與請假日期', '!');
         return;
       }
       if (entryState.selectedStudentIds.size === 0) {
-        showToast('請至少勾選 1 位請假學生', '⚠️');
+        showToast('請至少勾選 1 位請假學生', '!');
         return;
       }
 
@@ -2200,7 +2382,7 @@
 
       saveData();
       entryState.selectedStudentIds.clear();
-      showToast(`已成功為 ${count} 位學生建立補課紀錄！`, '🎉');
+      showToast(`已成功為 ${count} 位學生建立補課紀錄`, '✓');
       switchTab('tracking');
     }
 
@@ -2212,10 +2394,9 @@
         activeSyllabusLevel = appData.levels[0] || '';
       }
 
-      // 渲染級數膠囊卡片（含一期 25 堂進度條與缺堂偵測）
       const cardsEl = document.getElementById('syllabus-level-cards');
       if (appData.levels.length === 0) {
-        cardsEl.innerHTML = `<div class="col-span-full text-sm text-slate-400 py-3">尚未建立任何級數，請點擊右上角「＋ 新增級數」。</div>`;
+        cardsEl.innerHTML = `<div class="col-span-full text-sm text-slate-400 py-3">尚未建立任何級數，請點擊右上角「+ 新增級數」。</div>`;
       } else {
         cardsEl.innerHTML = appData.levels.map(lvl => {
           const active = lvl === activeSyllabusLevel;
@@ -2225,7 +2406,6 @@
           const pct = Math.min(100, Math.round((sylCount / TERM_TOTAL_DAYS) * 100));
           const isComplete = sylCount >= TERM_TOTAL_DAYS;
 
-          // 若包含 Day N / Lesson N，偵測 1~25 尚缺哪幾堂
           const nums = new Set(lvlSyls.map(s => parseLessonNumber(s.lesson)).filter(n => n !== null && n >= 1 && n <= TERM_TOTAL_DAYS));
           const missingDays = [];
           if (nums.size > 0 && nums.size < TERM_TOTAL_DAYS && sylCount >= 5) {
@@ -2235,22 +2415,21 @@
           }
 
           return `
-            <div onclick="selectSyllabusLevel('${escapeHtml(lvl)}')" class="p-3.5 rounded-xl border cursor-pointer transition-all space-y-2 ${active ? 'bg-brand-50 border-brand-500 ring-1 ring-brand-500' : 'bg-slate-50/70 border-slate-200 hover:border-brand-300'}">
+            <div onclick="selectSyllabusLevel('${escapeHtml(lvl)}')" class="p-3.5 rounded-xl border cursor-pointer transition-all space-y-2 ${active ? 'bg-brand-50 dark:bg-brand-950/50 border-brand-500 ring-1 ring-brand-500' : 'bg-slate-50/70 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-brand-300'}">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-sm font-bold ${active ? 'text-brand-800' : 'text-slate-800'}">${escapeHtml(lvl)}</span>
+                <span class="text-sm font-bold ${active ? 'text-brand-800 dark:text-brand-200' : 'text-slate-800 dark:text-slate-100'}">${escapeHtml(lvl)}</span>
                 <div class="flex items-center gap-1">
-                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${isComplete ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-white border-slate-200 text-slate-600'}">${sylCount} / ${TERM_TOTAL_DAYS} 堂</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${isComplete ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">${sylCount} / ${TERM_TOTAL_DAYS} 堂</span>
                   <button type="button" onclick="event.stopPropagation(); openRenameLevelModal('${escapeHtml(lvl)}')" class="text-[11px] text-slate-400 hover:text-brand-600 px-1.5 py-0.5 rounded" title="改名">改名</button>
                   <button type="button" onclick="event.stopPropagation(); confirmDeleteLevel('${escapeHtml(lvl)}')" class="text-[11px] text-slate-400 hover:text-rose-600 px-1.5 py-0.5 rounded" title="刪除">刪除</button>
                 </div>
               </div>
-              <!-- 25 堂進度條 -->
-              <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
+              <div class="w-full h-1.5 bg-slate-200/80 dark:bg-slate-700 rounded-full overflow-hidden">
                 <div class="h-full rounded-full transition-all ${isComplete ? 'bg-emerald-500' : 'bg-brand-500'}" style="width:${pct}%"></div>
               </div>
-              <p class="text-xs text-slate-500 truncate">綁定班級：${boundClasses.length ? escapeHtml(boundClasses.join('、')) : '<span class="italic">尚無班級綁定</span>'}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 truncate">綁定班級：${boundClasses.length ? escapeHtml(boundClasses.join('、')) : '<span class="italic">尚無班級綁定</span>'}</p>
               ${missingDays.length > 0 && missingDays.length <= 8
-                ? `<p class="text-[11px] text-amber-700 font-medium">尚缺：Day ${missingDays.join(', ')}</p>`
+                ? `<p class="text-[11px] text-amber-700 dark:text-amber-300 font-medium">尚缺：Day ${missingDays.join(', ')}</p>`
                 : ''
               }
             </div>
@@ -2287,14 +2466,14 @@
     function openCreateLevelModal() {
       openPromptModal('新增級數', '例如：TEPI03、TEPI04', '', (name) => {
         if (appData.levels.includes(name)) {
-          showToast('此級數已存在', '⚠️');
+          showToast('此級數已存在', '!');
           return;
         }
         appData.levels.push(name);
         activeSyllabusLevel = name;
         saveData();
         renderSyllabusView();
-        showToast(`已新增級數 ${name}`, '✅');
+        showToast(`已新增級數 ${name}`, '✓');
       });
     }
 
@@ -2302,7 +2481,7 @@
       openPromptModal('重新命名級數', `將「${oldName}」更名，所有綁定班級與課綱將同步更新`, oldName, (newName) => {
         if (newName === oldName) return;
         if (appData.levels.includes(newName)) {
-          showToast('目標級數名稱已存在', '⚠️');
+          showToast('目標級數名稱已存在', '!');
           return;
         }
         appData.levels = appData.levels.map(l => l === oldName ? newName : l);
@@ -2312,14 +2491,14 @@
         if (activeSyllabusLevel === oldName) activeSyllabusLevel = newName;
         saveData();
         renderSyllabusView();
-        showToast(`已將級數更名為 ${newName}`, '✅');
+        showToast(`已將級數更名為 ${newName}`, '✓');
       });
     }
 
     function confirmDeleteLevel(level) {
       const sylCount = appData.syllabi.filter(s => s.level === level).length;
       const extraHtml = sylCount > 0
-        ? `<label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+        ? `<label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
              <input type="checkbox" id="del-level-with-syl" checked class="w-4 h-4 rounded" />
              <span>同時刪除 ${escapeHtml(level)} 的 ${sylCount} 筆課綱資料</span>
            </label>`
@@ -2337,7 +2516,7 @@
           activeSyllabusLevel = appData.levels[0] || '';
           saveData();
           renderSyllabusView();
-          showToast(`已刪除級數 ${level}`, '🗑️');
+          showToast(`已刪除級數 ${level}`, '✓');
         },
         '確認刪除',
         'bg-rose-600 hover:bg-rose-700',
@@ -2351,18 +2530,17 @@
         const btn = document.getElementById(`syl-tab-${t}`);
         const panel = document.getElementById(`syl-panel-${t}`);
         if (t === tab) {
-          btn.classList.add('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
-          btn.classList.remove('text-slate-600');
+          btn.classList.add('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-xs', 'font-semibold');
+          btn.classList.remove('text-slate-600', 'dark:text-slate-400');
           panel.classList.remove('hidden');
         } else {
-          btn.classList.remove('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
-          btn.classList.add('text-slate-600');
+          btn.classList.remove('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-xs', 'font-semibold');
+          btn.classList.add('text-slate-600', 'dark:text-slate-400');
           panel.classList.add('hidden');
         }
       });
     }
 
-    // 手動單筆新增
     function toggleManualSylItem(key) {
       if (manualSylItems[key]) delete manualSylItems[key];
       else manualSylItems[key] = { unit: '', page: '' };
@@ -2372,25 +2550,25 @@
     function renderManualSylInputs() {
       document.getElementById('manual-syl-mat-tags').innerHTML = MATERIAL_KEYS.map(k => {
         const active = Boolean(manualSylItems[k]);
-        return `<button type="button" onclick="toggleManualSylItem('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : '+ '}${k}</button>`;
+        return `<button type="button" onclick="toggleManualSylItem('${k}')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${active ? '✓ ' : '+ '}${k}</button>`;
       }).join('');
       document.getElementById('manual-syl-mat-inputs').innerHTML = MATERIAL_KEYS.filter(k => manualSylItems[k]).map(k => `
         <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-center">
-          <span class="text-xs font-bold text-brand-700 sm:w-24 shrink-0">${k}</span>
-          <input type="text" value="${escapeHtml(manualSylItems[k].unit)}" oninput="manualSylItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
-          <input type="text" value="${escapeHtml(manualSylItems[k].page)}" oninput="manualSylItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+          <span class="text-xs font-bold text-brand-700 dark:text-brand-400 sm:w-24 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(manualSylItems[k].unit)}" oninput="manualSylItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+          <input type="text" value="${escapeHtml(manualSylItems[k].page)}" oninput="manualSylItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
         </div>
       `).join('');
 
       document.getElementById('manual-syl-hw-tags').innerHTML = HOMEWORK_KEYS.map(k => {
         const active = Boolean(manualSylItems[k]);
-        return `<button type="button" onclick="toggleManualSylItem('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : '+ '}${k}</button>`;
+        return `<button type="button" onclick="toggleManualSylItem('${k}')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${active ? '✓ ' : '+ '}${k}</button>`;
       }).join('');
       document.getElementById('manual-syl-hw-inputs').innerHTML = HOMEWORK_KEYS.filter(k => manualSylItems[k]).map(k => `
         <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-center">
-          <span class="text-xs font-bold text-emerald-700 sm:w-36 shrink-0">${k}</span>
-          <input type="text" value="${escapeHtml(manualSylItems[k].unit)}" oninput="manualSylItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
-          <input type="text" value="${escapeHtml(manualSylItems[k].page)}" oninput="manualSylItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+          <span class="text-xs font-bold text-emerald-700 dark:text-emerald-400 sm:w-36 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(manualSylItems[k].unit)}" oninput="manualSylItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+          <input type="text" value="${escapeHtml(manualSylItems[k].page)}" oninput="manualSylItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
         </div>
       `).join('');
     }
@@ -2399,7 +2577,7 @@
       const lesson = document.getElementById('manual-syl-lesson').value.trim();
       const note = document.getElementById('manual-syl-note').value.trim();
       if (!lesson) {
-        showToast('請填寫課次標籤（如 Day 1）', '⚠️');
+        showToast('請填寫課次標籤（如 Day 1）', '!');
         return;
       }
       const items = ALL_ITEM_KEYS.filter(k => manualSylItems[k]).map(k => ({
@@ -2420,7 +2598,7 @@
       document.getElementById('manual-syl-note').value = '';
       saveData();
       renderSyllabusView();
-      showToast(`已新增 1 筆課綱至 ${activeSyllabusLevel}`, '✅');
+      showToast(`已新增 1 筆課綱至 ${activeSyllabusLevel}`, '✓');
     }
 
     // PDF.js 解析
@@ -2450,7 +2628,7 @@
 
     async function processPdfFile(file) {
       if (typeof pdfjsLib === 'undefined') {
-        showToast('PDF.js 元件尚未載入，請檢查網路', '⚠️');
+        showToast('PDF.js 元件尚未載入，請檢查網路', '!');
         return;
       }
       document.getElementById('pdf-loading').classList.remove('hidden');
@@ -2460,7 +2638,6 @@
         const buffer = await file.arrayBuffer();
         const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
 
-        // 1. 優先嘗試 Shane Course Guide 6 欄座標式表格解析
         const shaneRows = await extractShanePdfRows(pdf);
         if (shaneRows && shaneRows.length > 0) {
           lastShaneRows = shaneRows;
@@ -2468,7 +2645,6 @@
           return;
         }
 
-        // 2. Fallback：一般文字層逐行擷取
         const lines = [];
         for (let p = 1; p <= pdf.numPages; p++) {
           const page = await pdf.getPage(p);
@@ -2494,21 +2670,19 @@
         document.getElementById('syl-raw-textarea').value = raw;
         if (raw.replace(/\s+/g, '').length < 8) {
           document.getElementById('pdf-scan-warning').classList.remove('hidden');
-          showToast('此 PDF 可能為掃描圖檔，無法擷取文字', '⚠️');
+          showToast('此 PDF 可能為掃描圖檔，無法擷取文字', '!');
           return;
         }
         runSyllabusParser(raw);
       } catch (err) {
         console.error(err);
-        showToast('PDF 解析失敗，請確認檔案格式', '⚠️');
+        showToast('PDF 解析失敗，請確認檔案格式', '!');
       } finally {
         document.getElementById('pdf-loading').classList.add('hidden');
       }
     }
 
-    // =========================================================================
     // Shane 6 欄 Course Guide 座標式解析引擎
-    // =========================================================================
     function applyShaneMatMul(m1, m2) {
       return [
         m1[0] * m2[0] + m1[2] * m2[1],
@@ -2583,7 +2757,6 @@
               if (w < 5 && h > 80) vertical.push((p1.x + p2.x) / 2);
               else if (h < 5 && w > 120) horizontal.push((p1.y + p2.y) / 2);
               else if (w > 200 && h > 10 && h < 90) {
-                // 灰底表頭色塊，記錄上下邊緣
                 horizontal.push(p1.y);
                 horizontal.push(p2.y);
               }
@@ -2655,7 +2828,6 @@
       const maxRight = Math.max(...textItems.map(i => i.x + i.w), 790);
       const getMid = (a, b) => (a && b) ? (a.cx + b.cx) / 2 : null;
 
-      // 用已知欄首關鍵字校正左邊界，避免置中表頭偏移
       const bodyItems = textItems.filter(it => it.y < headerInfo.y - 8);
       const minAnchorX = (re, fallback) => {
         const xs = bodyItems.filter(it => re.test(it.str)).map(it => it.x);
@@ -2748,7 +2920,6 @@
           }
         }
 
-        // 若無足夠水平框線，改依 Day 欄位純數字位置切列
         if (rowBands.length === 0) {
           const dayItems = textItems
             .filter(it => it.y < topLimitY && it.y > bottomLimitY && it.x >= colBounds[0] - 8 && it.x < colBounds[1] + 4 && /^\d{1,2}$/.test(it.str))
@@ -2787,7 +2958,6 @@
             return arr.map(it => it.str).join(' ').replace(/\s+/g, ' ').trim();
           });
 
-          // 過濾純表頭列，只保留 Day 為 1~40 的有效堂次列
           if (/Target\s*Language/i.test(cellTexts[1]) && /Class\s*Texts?/i.test(cellTexts[2]) && !/\d+/.test(cellTexts[0])) return;
           const dayMatch = cellTexts[0].match(/^(?:Day\s*)?(\d{1,2})$/i);
           if (!dayMatch) return;
@@ -2807,7 +2977,6 @@
 
       if (!detectedShane && allRows.length < 3) return null;
 
-      // 依 Day 去重並合併可能跨頁的同一堂
       const byDay = new Map();
       allRows.forEach(r => {
         if (!byDay.has(r.day)) {
@@ -2901,7 +3070,6 @@
         const items = [...classItems, ...hwItems];
 
         const noteParts = [];
-        // 偵測考試、Project 或發表日
         if (/Midterm\s*Test/i.test(row.targetLang)) {
           const rangeMatch = row.targetLang.match(/Units?\s*Tested\s*:\s*([^T]+?)(?:Today|$)/i);
           noteParts.push(`期中考 Midterm Test${rangeMatch ? '（範圍：' + rangeMatch[1].trim() + '）' : ''}`);
@@ -2916,14 +3084,12 @@
         if (/Midterm\s*Test\s*is\s*next\s*lesson/i.test(row.notes)) noteParts.push('下堂課期中考，需通知家長');
         if (/Final\s*Test\s*is\s*next\s*lesson/i.test(row.notes)) noteParts.push('下堂課期末考，需通知家長');
 
-        // 提醒原課綱可能的筆誤（例：Day 13 SSB Unit 6 vs SB U16）
         const sbUnitMatch = (classItems.find(i => i.key === 'SB')?.unit || '').match(/U(?:nit)?\s*(\d+)/i);
         const ssbClsMatch = (classItems.find(i => i.key === 'SSB (課堂)')?.unit || '').match(/U(?:nit)?\s*(\d+)/i);
         if (sbUnitMatch && ssbClsMatch && sbUnitMatch[1] !== ssbClsMatch[1]) {
-          noteParts.push(`⚠️ 課綱 SSB 單元 (${ssbClsMatch[1]}) 與 SB (${sbUnitMatch[1]}) 不同，請確認是否為筆誤`);
+          noteParts.push(`課綱 SSB 單元 (${ssbClsMatch[1]}) 與 SB (${sbUnitMatch[1]}) 不同，請確認是否為筆誤`);
         }
 
-        // Spelling 欄整理
         if (incSpelling && row.spelling) {
           const spClean = row.spelling
             .replace(/\$?\s*N\s*\/\s*A\s*\$?/gi, '')
@@ -2947,20 +3113,19 @@
 
       renderSyllabusPreview();
       if (!isRefilter) {
-        showToast(`✨ 已透過 Shane 6 欄座標解析 ${parsedSyllabusPreview.length} / ${TERM_TOTAL_DAYS} 堂！`, '🎉');
+        showToast(`已透過 Shane 6 欄座標解析 ${parsedSyllabusPreview.length} / ${TERM_TOTAL_DAYS} 堂`, '✓');
       }
     }
 
     function parsePastedSyllabusText() {
       const raw = document.getElementById('syl-raw-textarea').value.trim();
       if (!raw) {
-        showToast('請先貼上課綱文字', '⚠️');
+        showToast('請先貼上課綱文字', '!');
         return;
       }
       runSyllabusParser(raw);
     }
 
-    // 依課次標籤偵測的通用文字解析引擎
     function runSyllabusParser(rawText) {
       const lessonRe = /(?:^|[\s|,;(（])((?:Lesson|Day|Session|Class|Week)\s*\.?\s*\d+|L\.?\s*\d+|W\s*\d+|第\s*\d+\s*[堂課週])/i;
       const numDateRe = /(?:20\d{2}\s*[\/\-年.]\s*)?\d{1,2}\s*(?:[\/\-]|月)\s*\d{1,2}\s*(?:日)?/;
@@ -2991,7 +3156,6 @@
           cleaned = cleaned.replace(lMatch[1], ' ');
         }
 
-        // 若文字中夾雜日期，移除雜訊；若該行沒有課次標籤則暫用該日期字串切列
         const nMatch = cleaned.match(numDateRe);
         const eMatch = cleaned.match(engDateRe);
         let hasDateBreak = false;
@@ -3070,13 +3234,13 @@
       });
 
       if (results.length === 0) {
-        showToast('未偵測到課次標籤，請檢查文字格式或手動新增', 'ℹ️');
+        showToast('未偵測到課次標籤，請檢查文字格式或手動新增', '!');
         return;
       }
 
       parsedSyllabusPreview = results;
       renderSyllabusPreview();
-      showToast(`已偵測到 ${results.length} 筆課綱進度，請確認後匯入`, '🎉');
+      showToast(`已偵測到 ${results.length} 筆課綱進度，請確認後匯入`, '✓');
     }
 
     function renderSyllabusPreview() {
@@ -3091,26 +3255,26 @@
       const engineNote = lastShaneRows ? ` · Shane 6 欄座標解析 (${parsedSyllabusPreview.length}/${TERM_TOTAL_DAYS} 堂)` : '';
       document.getElementById('syllabus-preview-summary').textContent = `目標級數：${activeSyllabusLevel}${engineNote} · 已勾選 ${selCnt} / ${parsedSyllabusPreview.length} 筆`;
       list.innerHTML = parsedSyllabusPreview.map((row, rIdx) => `
-        <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5 ${row.selected ? '' : 'opacity-50'}">
-          <div class="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100">
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 space-y-2.5 ${row.selected ? '' : 'opacity-50'}">
+          <div class="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
             <input type="checkbox" ${row.selected ? 'checked' : ''} onchange="parsedSyllabusPreview[${rIdx}].selected=this.checked; renderSyllabusPreview();" class="w-4 h-4 rounded" />
-            <input type="text" value="${escapeHtml(row.lesson)}" oninput="parsedSyllabusPreview[${rIdx}].lesson=this.value" placeholder="課次（如 Day 1）" class="w-32 sm:w-36 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-indigo-700" />
-            <button type="button" onclick="addPreviewItemQuick(${rIdx})" class="text-[11px] font-semibold text-brand-600 hover:bg-brand-50 px-2 py-1 rounded-lg ml-auto">＋ 項目</button>
+            <input type="text" value="${escapeHtml(row.lesson)}" oninput="parsedSyllabusPreview[${rIdx}].lesson=this.value" placeholder="課次（如 Day 1）" class="w-32 sm:w-36 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-bold text-indigo-700 dark:text-indigo-300" />
+            <button type="button" onclick="addPreviewItemQuick(${rIdx})" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:bg-brand-50 px-2 py-1 rounded-lg ml-auto">+ 項目</button>
             <button type="button" onclick="parsedSyllabusPreview.splice(${rIdx},1); renderSyllabusPreview();" class="text-[11px] font-medium text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg">刪除列</button>
           </div>
           <div class="flex flex-wrap gap-1.5">
             ${row.items.map((it, iIdx) => `
-              <div class="inline-flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs">
-                <select onchange="parsedSyllabusPreview[${rIdx}].items[${iIdx}].key=this.value" class="bg-transparent font-bold text-slate-700 focus:outline-none">
+              <div class="inline-flex items-center gap-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs">
+                <select onchange="parsedSyllabusPreview[${rIdx}].items[${iIdx}].key=this.value" class="bg-transparent font-bold text-slate-700 dark:text-slate-200 focus:outline-none">
                   ${ALL_ITEM_KEYS.map(k => `<option value="${k}" ${it.key === k ? 'selected' : ''}>${k}</option>`).join('')}
                 </select>
-                <input type="text" value="${escapeHtml(it.unit)}" oninput="parsedSyllabusPreview[${rIdx}].items[${iIdx}].unit=this.value" placeholder="單元" class="w-16 bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[11px]" />
-                <input type="text" value="${escapeHtml(it.page)}" oninput="parsedSyllabusPreview[${rIdx}].items[${iIdx}].page=this.value" placeholder="頁數" class="w-16 bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[11px]" />
+                <input type="text" value="${escapeHtml(it.unit)}" oninput="parsedSyllabusPreview[${rIdx}].items[${iIdx}].unit=this.value" placeholder="單元" class="w-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-1.5 py-0.5 text-[11px]" />
+                <input type="text" value="${escapeHtml(it.page)}" oninput="parsedSyllabusPreview[${rIdx}].items[${iIdx}].page=this.value" placeholder="頁數" class="w-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-1.5 py-0.5 text-[11px]" />
                 <button type="button" onclick="parsedSyllabusPreview[${rIdx}].items.splice(${iIdx},1); renderSyllabusPreview();" class="text-slate-400 hover:text-rose-600 font-bold">×</button>
               </div>
             `).join('')}
           </div>
-          <input type="text" value="${escapeHtml(row.note)}" oninput="parsedSyllabusPreview[${rIdx}].note=this.value" placeholder="備註（選填）" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-600" />
+          <input type="text" value="${escapeHtml(row.note)}" oninput="parsedSyllabusPreview[${rIdx}].note=this.value" placeholder="備註（選填）" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-600 dark:text-slate-300" />
         </div>
       `).join('');
     }
@@ -3131,7 +3295,7 @@
     function commitSyllabusImport() {
       const toImport = parsedSyllabusPreview.filter(r => r.selected && r.lesson.trim());
       if (toImport.length === 0) {
-        showToast('請至少勾選 1 筆填寫課次標籤的資料', '⚠️');
+        showToast('請至少勾選 1 筆填寫課次標籤的資料', '!');
         return;
       }
       const mode = document.querySelector('input[name="syl-import-mode"]:checked').value;
@@ -3152,7 +3316,7 @@
         saveData();
         cancelSyllabusPreview();
         renderSyllabusView();
-        showToast(`已成功匯入 ${toImport.length} 筆課綱至 ${activeSyllabusLevel}！`, '🎉');
+        showToast(`已成功匯入 ${toImport.length} 筆課綱至 ${activeSyllabusLevel}`, '✓');
       };
 
       if (mode === 'replace') {
@@ -3181,44 +3345,69 @@
 
       const container = document.getElementById('syllabus-saved-list');
       if (list.length === 0) {
-        container.innerHTML = `<div class="border border-dashed border-slate-300 rounded-xl p-8 text-center text-sm text-slate-400">目前沒有課綱資料，請透過上方 PDF 解析、貼上文字或手動新增。</div>`;
+        container.innerHTML = `<div class="border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-8 text-center text-sm text-slate-400">目前沒有課綱資料，請透過上方 PDF 解析、貼上文字或手動新增。</div>`;
         return;
       }
 
       container.innerHTML = list.map(s => {
         const mats = s.items.filter(i => isMaterialKey(i.key));
         const hws = s.items.filter(i => !isMaterialKey(i.key));
+        const isExpanded = expandedSylIds.has(s.id);
+        const coreSummary = mats.map(i => {
+          const d = formatItemDetail(i.key, i.unit, i.page);
+          return `${i.key}${d ? ' ' + d : ''}`;
+        }).join(' · ');
+
         return `
-        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div class="space-y-1.5 flex-1">
-            <div class="flex items-center gap-2 flex-wrap">
-              ${s.lesson ? `<span class="px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">${escapeHtml(s.lesson)}</span>` : ''}
-              ${mats.length
-                ? mats.map(i => {
-                    const d = [i.unit, i.page].filter(Boolean).join(' ');
-                    return `<span class="px-2 py-0.5 rounded-md text-xs font-medium bg-brand-50 text-brand-700 border border-brand-200/60"><b>${escapeHtml(i.key)}</b>${d ? ' ' + escapeHtml(d) : ''}</span>`;
-                  }).join('')
-                : `<span class="text-xs text-slate-400 italic">（無 Class Texts 項目）</span>`
-              }
+        <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 overflow-hidden transition-colors">
+          <!-- 精簡列（手機版點擊展開） -->
+          <div onclick="toggleSylCardExpand('${s.id}')" class="p-3.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800 transition-colors">
+            <div class="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+              ${s.lesson ? `<span class="px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white text-xs font-bold shrink-0">${escapeHtml(s.lesson)}</span>` : ''}
+              <span class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 truncate font-medium">
+                ${escapeHtml(coreSummary || (s.note ? s.note : '（無 Class Texts 項目）'))}
+              </span>
             </div>
-            ${hws.length > 0 ? `
+            <span class="text-xs font-medium text-brand-600 dark:text-brand-400 shrink-0">${isExpanded ? '收合' : '詳情'}</span>
+          </div>
+
+          <!-- 展開詳情 -->
+          ${isExpanded ? `
+            <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-200/70 dark:border-slate-700 space-y-2.5 bg-white dark:bg-slate-900">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-[11px] font-semibold text-slate-400">作業：</span>
-                ${hws.map(i => {
-                  const d = [i.unit, i.page].filter(Boolean).join(' ');
-                  return `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50/80 text-emerald-700"><b>${escapeHtml(i.key)}</b>${d ? ' ' + escapeHtml(d) : ''}</span>`;
-                }).join('')}
+                ${mats.length
+                  ? mats.map(i => {
+                      const d = formatItemDetail(i.key, i.unit, i.page);
+                      return `<span class="px-2.5 py-1 rounded-md text-xs font-medium bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/60 dark:border-brand-800/60"><b>${escapeHtml(i.key)}</b>${d ? ' ' + escapeHtml(d) : ''}</span>`;
+                    }).join('')
+                  : `<span class="text-xs text-slate-400 italic">（無 Class Texts 項目）</span>`
+                }
               </div>
-            ` : ''}
-            ${s.note ? `<p class="text-xs text-amber-800 bg-amber-50/70 inline-block px-2 py-0.5 rounded-md border border-amber-200/60">📌 ${escapeHtml(s.note)}</p>` : ''}
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button type="button" onclick="openEditSylModal('${s.id}')" class="px-2.5 py-1 text-xs font-medium text-brand-600 hover:bg-brand-50 rounded-lg">編輯</button>
-            <button type="button" onclick="deleteSyllabusEntry('${s.id}')" class="px-2.5 py-1 text-xs font-medium text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg">刪除</button>
-          </div>
+              ${hws.length > 0 ? `
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] font-semibold text-slate-400">作業：</span>
+                  ${hws.map(i => {
+                    const d = formatItemDetail(i.key, i.unit, i.page);
+                    return `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"><b>${escapeHtml(i.key)}</b>${d ? ' ' + escapeHtml(d) : ''}</span>`;
+                  }).join('')}
+                </div>
+              ` : ''}
+              ${s.note ? `<p class="text-xs text-amber-800 dark:text-amber-200 bg-amber-50/70 dark:bg-amber-950/40 inline-block px-2 py-1 rounded-md border border-amber-200/60 dark:border-amber-800/60">備註：${escapeHtml(s.note)}</p>` : ''}
+              <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" onclick="event.stopPropagation(); openEditSylModal('${s.id}')" class="min-h-[36px] px-3 py-1 text-xs font-medium text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40 rounded-lg">編輯</button>
+                <button type="button" onclick="event.stopPropagation(); deleteSyllabusEntry('${s.id}')" class="min-h-[36px] px-3 py-1 text-xs font-medium text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg">刪除</button>
+              </div>
+            </div>
+          ` : ''}
         </div>
       `;
       }).join('');
+    }
+
+    function toggleSylCardExpand(sylId) {
+      if (expandedSylIds.has(sylId)) expandedSylIds.delete(sylId);
+      else expandedSylIds.add(sylId);
+      renderSyllabusList();
     }
 
     function openEditSylModal(sylId) {
@@ -3252,25 +3441,25 @@
     function renderEditSylItemsUI() {
       document.getElementById('edit-syl-mat-tags').innerHTML = MATERIAL_KEYS.map(k => {
         const active = Boolean(editSylItems[k]);
-        return `<button type="button" onclick="toggleEditSylItem('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : '+ '}${k}</button>`;
+        return `<button type="button" onclick="toggleEditSylItem('${k}')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${active ? '✓ ' : '+ '}${k}</button>`;
       }).join('');
       document.getElementById('edit-syl-mat-inputs').innerHTML = MATERIAL_KEYS.filter(k => editSylItems[k]).map(k => `
         <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-center">
-          <span class="text-xs font-bold text-brand-700 sm:w-24 shrink-0">${k}</span>
-          <input type="text" value="${escapeHtml(editSylItems[k].unit)}" oninput="editSylItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
-          <input type="text" value="${escapeHtml(editSylItems[k].page)}" oninput="editSylItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+          <span class="text-xs font-bold text-brand-700 dark:text-brand-400 sm:w-24 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(editSylItems[k].unit)}" oninput="editSylItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+          <input type="text" value="${escapeHtml(editSylItems[k].page)}" oninput="editSylItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
         </div>
       `).join('');
 
       document.getElementById('edit-syl-hw-tags').innerHTML = HOMEWORK_KEYS.map(k => {
         const active = Boolean(editSylItems[k]);
-        return `<button type="button" onclick="toggleEditSylItem('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : '+ '}${k}</button>`;
+        return `<button type="button" onclick="toggleEditSylItem('${k}')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${active ? '✓ ' : '+ '}${k}</button>`;
       }).join('');
       document.getElementById('edit-syl-hw-inputs').innerHTML = HOMEWORK_KEYS.filter(k => editSylItems[k]).map(k => `
         <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-center">
-          <span class="text-xs font-bold text-emerald-700 sm:w-36 shrink-0">${k}</span>
-          <input type="text" value="${escapeHtml(editSylItems[k].unit)}" oninput="editSylItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
-          <input type="text" value="${escapeHtml(editSylItems[k].page)}" oninput="editSylItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+          <span class="text-xs font-bold text-emerald-700 dark:text-emerald-400 sm:w-36 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(editSylItems[k].unit)}" oninput="editSylItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+          <input type="text" value="${escapeHtml(editSylItems[k].page)}" oninput="editSylItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
         </div>
       `).join('');
     }
@@ -3280,7 +3469,7 @@
       if (!syl) return;
       const lesson = document.getElementById('edit-syl-lesson').value.trim();
       if (!lesson) {
-        showToast('請填寫課次標籤', '⚠️');
+        showToast('請填寫課次標籤', '!');
         return;
       }
       syl.lesson = lesson;
@@ -3294,14 +3483,14 @@
       saveData();
       closeEditSylModal();
       renderSyllabusView();
-      showToast('已更新課綱，綁定班級已即時同步！', '✅');
+      showToast('已更新課綱，綁定班級已即時同步', '✓');
     }
 
     function deleteSyllabusEntry(sylId) {
       appData.syllabi = appData.syllabi.filter(s => s.id !== sylId);
       saveData();
       renderSyllabusView();
-      showToast('已刪除該筆課綱', '🗑️');
+      showToast('已刪除該筆課綱', '✓');
     }
 
     // =========================================================================
@@ -3316,33 +3505,31 @@
 
       const listEl = document.getElementById('settings-classes-list');
       listEl.innerHTML = appData.classes.map(c => `
-        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between gap-4">
+        <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between gap-4 transition-colors">
           <div class="space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
               <div class="flex items-center gap-2">
-                <h3 class="text-base font-bold text-slate-800">${escapeHtml(c.name)}</h3>
-                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${c.students.length} 人</span>
+                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">${escapeHtml(c.name)}</h3>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${c.students.length} 人</span>
               </div>
               <div class="flex items-center gap-1">
-                <button type="button" onclick="openRenameClassModal('${c.id}')" class="text-xs text-slate-500 hover:text-brand-600 px-2 py-1 rounded-lg hover:bg-brand-50">改名</button>
-                <button type="button" onclick="confirmDeleteClass('${c.id}')" class="text-xs text-slate-400 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50">刪除</button>
+                <button type="button" onclick="openRenameClassModal('${c.id}')" class="text-xs text-slate-500 dark:text-slate-400 hover:text-brand-600 px-2 py-1 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-950/40">改名</button>
+                <button type="button" onclick="confirmDeleteClass('${c.id}')" class="text-xs text-slate-400 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40">刪除</button>
               </div>
             </div>
 
-            <!-- 綁定級數下拉 -->
-            <div class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
-              <span class="text-xs font-semibold text-slate-600 shrink-0">綁定級數：</span>
-              <select onchange="onChangeClassLevel('${c.id}', this.value)" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-semibold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <div class="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+              <span class="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">綁定級數：</span>
+              <select onchange="onChangeClassLevel('${c.id}', this.value)" class="flex-1 min-h-[36px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
                 <option value="" ${!c.level ? 'selected' : ''}>未綁定級數</option>
                 ${appData.levels.map(l => `<option value="${escapeHtml(l)}" ${c.level === l ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}
-                <option value="__new__">＋ 新增級數...</option>
+                <option value="__new__">+ 新增級數...</option>
               </select>
             </div>
 
-            <!-- 學生標籤 -->
             <div class="flex flex-wrap gap-1.5 min-h-[32px]">
               ${c.students.length ? c.students.map(s => `
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200">
                   ${escapeHtml(s.name)}
                   <button type="button" onclick="removeStudent('${c.id}', '${s.id}')" class="text-slate-400 hover:text-rose-600 font-bold leading-none ml-0.5">×</button>
                 </span>
@@ -3350,10 +3537,9 @@
             </div>
           </div>
 
-          <!-- 單筆新增學生 -->
-          <div class="flex gap-2 pt-2 border-t border-slate-100">
-            <input type="text" id="add-stu-${c.id}" onkeydown="if(event.key==='Enter') addSingleStudent('${c.id}');" placeholder="輸入學生姓名..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white" />
-            <button type="button" onclick="addSingleStudent('${c.id}')" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-xl shrink-0">＋ 加入</button>
+          <div class="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <input type="text" id="add-stu-${c.id}" onkeydown="if(event.key==='Enter') addSingleStudent('${c.id}');" placeholder="輸入學生姓名..." class="flex-1 min-h-[40px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900" />
+            <button type="button" onclick="addSingleStudent('${c.id}')" class="min-h-[40px] px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 dark:bg-brand-600 dark:hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shrink-0">+ 加入</button>
           </div>
         </div>
       `).join('');
@@ -3368,14 +3554,14 @@
           cls.level = name;
           saveData();
           renderSettingsView();
-          showToast(`已建立 ${name} 並綁定至 ${cls.name}`, '✅');
+          showToast(`已建立 ${name} 並綁定至 ${cls.name}`, '✓');
         });
         renderSettingsView();
         return;
       }
       cls.level = value;
       saveData();
-      showToast(value ? `${cls.name} 已綁定級數 ${value}` : `已解除 ${cls.name} 的級數綁定`, '✅');
+      showToast(value ? `${cls.name} 已綁定級數 ${value}` : `已解除 ${cls.name} 的級數綁定`, '✓');
     }
 
     function addNewClass() {
@@ -3383,14 +3569,14 @@
       const name = input.value.trim();
       if (!name) return;
       if (appData.classes.some(c => c.name.toLowerCase() === name.toLowerCase())) {
-        showToast('班級名稱已存在', '⚠️');
+        showToast('班級名稱已存在', '!');
         return;
       }
       appData.classes.push({ id: generateId('cls'), name, level: '', students: [] });
       input.value = '';
       saveData();
       renderSettingsView();
-      showToast(`已新增班級「${name}」`, '✅');
+      showToast(`已新增班級「${name}」`, '✓');
     }
 
     function openRenameClassModal(classId) {
@@ -3401,7 +3587,7 @@
         appData.records.forEach(r => { if (r.classId === classId) r.className = newName; });
         saveData();
         renderSettingsView();
-        showToast(`已更名為「${newName}」`, '✅');
+        showToast(`已更名為「${newName}」`, '✓');
       });
     }
 
@@ -3412,7 +3598,7 @@
         appData.classes = appData.classes.filter(c => c.id !== classId);
         saveData();
         renderSettingsView();
-        showToast('已刪除班級', '🗑️');
+        showToast('已刪除班級', '✓');
       });
     }
 
@@ -3422,14 +3608,14 @@
       const name = (input.value || '').trim();
       if (!cls || !name) return;
       if (cls.students.some(s => s.name.toLowerCase() === name.toLowerCase())) {
-        showToast(`「${name}」已在名單中`, '⚠️');
+        showToast(`「${name}」已在名單中`, '!');
         return;
       }
       cls.students.push({ id: generateId('stu'), name });
       input.value = '';
       saveData();
       renderSettingsView();
-      showToast(`已加入「${name}」`, '✅');
+      showToast(`已加入「${name}」`, '✓');
     }
 
     function removeStudent(classId, stuId) {
@@ -3438,13 +3624,13 @@
       cls.students = cls.students.filter(s => s.id !== stuId);
       saveData();
       renderSettingsView();
-      showToast('已移除學生', '🗑️');
+      showToast('已移除學生', '✓');
     }
 
     // Excel 範本下載與匯入
     function downloadExcelTemplate() {
       if (typeof XLSX === 'undefined') {
-        showToast('Excel 元件尚未載入', '⚠️');
+        showToast('Excel 元件尚未載入', '!');
         return;
       }
       const rows = [
@@ -3460,7 +3646,7 @@
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, '學生名單');
       XLSX.writeFile(wb, '學生名單範本_級數版.xlsx');
-      showToast('已下載「學生名單範本_級數版.xlsx」', '📥');
+      showToast('已下載「學生名單範本_級數版.xlsx」', '✓');
     }
 
     function initExcelDropzone() {
@@ -3486,14 +3672,14 @@
 
     function processExcelFile(file) {
       if (typeof XLSX === 'undefined') {
-        showToast('Excel 元件尚未載入', '⚠️');
+        showToast('Excel 元件尚未載入', '!');
         return;
       }
       const reader = new FileReader();
       reader.onload = ev => {
         try {
           const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
-          const parsedMap = new Map(); // className -> { level, students: Set }
+          const parsedMap = new Map();
           const ensureCls = (cName) => {
             const key = String(cName || '').trim();
             if (!key) return null;
@@ -3550,7 +3736,7 @@
           showExcelPreview(parsedMap);
         } catch (err) {
           console.error(err);
-          showToast('讀取 Excel 檔案失敗', '⚠️');
+          showToast('讀取 Excel 檔案失敗', '!');
         }
       };
       reader.readAsArrayBuffer(file);
@@ -3562,12 +3748,12 @@
       const bs = document.getElementById('paste-mode-single');
       const sw = document.getElementById('paste-single-class-wrap');
       if (mode === 'multi-col') {
-        bm.classList.add('bg-white', 'text-brand-600', 'shadow-xs'); bm.classList.remove('text-slate-600');
-        bs.classList.remove('bg-white', 'text-brand-600', 'shadow-xs'); bs.classList.add('text-slate-600');
+        bm.classList.add('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-xs'); bm.classList.remove('text-slate-600', 'dark:text-slate-400');
+        bs.classList.remove('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-xs'); bs.classList.add('text-slate-600', 'dark:text-slate-400');
         sw.classList.add('hidden');
       } else {
-        bs.classList.add('bg-white', 'text-brand-600', 'shadow-xs'); bs.classList.remove('text-slate-600');
-        bm.classList.remove('bg-white', 'text-brand-600', 'shadow-xs'); bm.classList.add('text-slate-600');
+        bs.classList.add('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-xs'); bs.classList.remove('text-slate-600', 'dark:text-slate-400');
+        bm.classList.remove('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-xs'); bm.classList.add('text-slate-600', 'dark:text-slate-400');
         sw.classList.remove('hidden');
       }
     }
@@ -3606,7 +3792,7 @@
 
     function showExcelPreview(parsedMap) {
       if (parsedMap.size === 0) {
-        showToast('未偵測到有效名單資料', '⚠️');
+        showToast('未偵測到有效名單資料', '!');
         return;
       }
       let newStuCnt = 0;
@@ -3629,12 +3815,12 @@
       pendingExcelImport = items;
       document.getElementById('excel-preview-summary').textContent = `偵測到 ${items.length} 個班級、${newStuCnt} 位新學生` + (dupCnt ? `（略過 ${dupCnt} 位重複）` : '');
       document.getElementById('excel-preview-details').innerHTML = items.map(it => `
-        <div class="bg-white p-3 rounded-xl border border-brand-100 text-xs space-y-1">
+        <div class="bg-white dark:bg-slate-900 p-3 rounded-xl border border-brand-100 dark:border-brand-800/70 text-xs space-y-1">
           <div class="flex items-center justify-between">
-            <span class="font-bold text-slate-800">${escapeHtml(it.className)}${it.level ? ` <span class="text-indigo-600">(${escapeHtml(it.level)})</span>` : ''}</span>
+            <span class="font-bold text-slate-800 dark:text-slate-100">${escapeHtml(it.className)}${it.level ? ` <span class="text-indigo-600 dark:text-indigo-400">(${escapeHtml(it.level)})</span>` : ''}</span>
             <span class="text-[11px] text-slate-500">${it.isNewClass ? '新班' : '既有'} · +${it.newNames.length}人</span>
           </div>
-          <div class="flex flex-wrap gap-1">${it.newNames.map(n => `<span class="px-1.5 py-0.5 bg-slate-100 rounded">${escapeHtml(n)}</span>`).join('') || '<span class="text-slate-400">皆已存在</span>'}</div>
+          <div class="flex flex-wrap gap-1">${it.newNames.map(n => `<span class="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded">${escapeHtml(n)}</span>`).join('') || '<span class="text-slate-400">皆已存在</span>'}</div>
         </div>
       `).join('');
       document.getElementById('excel-preview-panel').classList.remove('hidden');
@@ -3666,7 +3852,7 @@
       cancelExcelPreview();
       document.getElementById('excel-paste-textarea').value = '';
       renderSettingsView();
-      showToast(`匯入完成！新增 ${count} 位學生`, '🎉');
+      showToast(`匯入完成！新增 ${count} 位學生`, '✓');
     }
 
     // 備份、清空與重設
@@ -3678,7 +3864,7 @@
       a.download = `補課追蹤備份_級數版_${getRelativeDate(0)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('已匯出全部資料 (JSON)', '⬇️');
+      showToast('已匯出全部資料 (JSON)', '✓');
     }
 
     function importDataJSON(e) {
@@ -3691,9 +3877,9 @@
           activeSyllabusLevel = appData.levels[0] || '';
           saveData();
           renderSettingsView();
-          showToast('備份還原成功（已自動相容舊版格式）！', '🎉');
+          showToast('備份還原成功（已自動相容舊版格式）', '✓');
         } catch (err) {
-          showToast('JSON 格式不正確', '⚠️');
+          showToast('JSON 格式不正確', '!');
         }
         e.target.value = '';
       };
@@ -3702,7 +3888,7 @@
 
     function openClearDataModal() {
       const extraHtml = `
-        <label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+        <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
           <input type="checkbox" id="clear-also-syllabi" class="w-4 h-4 rounded" />
           <span>同時清空範例級數（TEPI01、TEPI02、TEPI04）與課綱庫</span>
         </label>
@@ -3728,7 +3914,7 @@
           expandedStudents.clear();
           saveData();
           renderSettingsView();
-          showToast('已清空範例資料，5 個班級已保留！', '🧹');
+          showToast('已清空範例資料，5 個班級已保留', '✓');
         },
         '確認清空',
         'bg-amber-600 hover:bg-amber-700',
@@ -3743,7 +3929,7 @@
         expandedStudents = new Set(['stu_c1']);
         saveData();
         renderSettingsView();
-        showToast('已重設為範例資料', '↺');
+        showToast('已重設為範例資料', '✓');
       });
     }
 
@@ -3751,6 +3937,7 @@
     // 9. 初始化啟動
     // =========================================================================
     window.onload = function () {
+      initThemeMode();
       initPdfDropzone();
       initExcelDropzone();
       updateHeaderLiveStats();
