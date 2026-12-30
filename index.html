@@ -1238,6 +1238,16 @@
       });
     }
 
+    function copyMakeupNotice(recId) {
+      const rec = appData.records.find(r => r.id === recId);
+      if (!rec) return;
+      const makeupDate = rec.scheduledDate ? formatDateWithWeekday(rec.scheduledDate) : '';
+      const makeupTime = [makeupDate, (rec.scheduledTime || '').trim()].filter(Boolean).join(' ') || '補課時間';
+      const leaveDate = rec.date ? formatDateWithWeekday(rec.date) : '請假時間';
+      const msg = `爸爸媽媽您好，今日已利用${makeupTime}補完${leaveDate}的課程囉！`;
+      copyTextToClipboard(msg);
+    }
+
     function renderTrackingView() {
       const pills = document.getElementById('filter-class-pills');
       if (pills) {
@@ -1329,6 +1339,7 @@
                 <button type="button" onclick="setRecordStatus('${r.id}','pending')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border ${r.status === 'pending' ? 'bg-rose-600 text-white border-rose-600' : 'border-slate-200 dark:border-slate-700 text-slate-500'}">🔴 待約</button>
                 <button type="button" onclick="setRecordStatus('${r.id}','scheduled')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border ${r.status === 'scheduled' ? 'bg-amber-500 text-white border-amber-500' : 'border-slate-200 dark:border-slate-700 text-slate-500'}">🟡 已約</button>
                 <button type="button" onclick="setRecordStatus('${r.id}','done')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border ${r.status === 'done' ? 'bg-emerald-600 text-white border-emerald-600' : 'border-slate-200 dark:border-slate-700 text-slate-500'}">🟢 完成</button>
+                <button type="button" onclick="copyMakeupNotice('${r.id}')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/50 hover:bg-brand-100">複製通知</button>
                 <button type="button" onclick="deleteRecord('${r.id}')" class="min-h-[34px] px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-rose-600">刪除</button>
               </div>
             </div>
