@@ -923,7 +923,7 @@
           .maybeSingle();
         if (error) throw error;
         if (data && data.payload) {
-          appData = data.payload;
+          appData = normalizeAppData(data.payload);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
           refreshAllViews();
           cloudSyncStatus = 'synced';
@@ -1059,16 +1059,101 @@
     let entryMatState = {};
     let entryHwState = {};
 
+    function normalizeAppData(data) {
+      if (!data || typeof data !== 'object') return createDefaultData();
+      const levels = Array.isArray(data.levels) ? data.levels.slice() : [];
+      const classes = (Array.isArray(data.classes) ? data.classes : []).map(c => {
+        const lvl = c.level || '';
+        if (lvl && !levels.includes(lvl)) levels.push(lvl);
+        const students = (Array.isArray(c.students) ? c.students : [])
+          .map(s => (typeof s === 'string' ? s : (s && s.name ? s.name : '')))
+          .map(s => String(s).trim())
+          .filter(Boolean);
+        return { id: c.id || ('c_' + Date.now()), name: c.name || '未命名班級', level: lvl, students };
+      });
+
+      // 相容舊版 syllabi（陣列格式）與新版（依級數分組物件）
+      const syllabi = {};
+      if (Array.isArray(data.syllabi)) {
+        data.syllabi.forEach(s => {
+          const lvl = s.level || '未分類';
+          if (!levels.includes(lvl)) levels.push(lvl);
+          if (!syllabi[lvl]) syllabi[lvl] = [];
+          const materials = {};
+          const homeworks = {};
+          (Array.isArray(s.items) ? s.items : []).forEach(it => {
+            if (!it || !it.key) return;
+            const val = [it.unit, it.page].filter(Boolean).join(' ').trim();
+            if (HW_TAGS.includes(it.key)) homeworks[it.key] = val;
+            else materials[it.key] = val;
+          });
+          syllabi[lvl].push({
+            id: s.id || ('s_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+            lesson: s.lesson || '',
+            materials,
+            homeworks,
+            note: s.note || ''
+          });
+        });
+      } else if (data.syllabi && typeof data.syllabi === 'object') {
+        Object.entries(data.syllabi).forEach(([lvl, list]) => {
+          if (!levels.includes(lvl)) levels.push(lvl);
+          syllabi[lvl] = Array.isArray(list) ? list : [];
+        });
+      }
+
+      // 相容舊版 records（studentName + items 陣列）與新版（student + materials/homeworks/doneItems）
+      const records = (Array.isArray(data.records) ? data.records : []).map(r => {
+        const materials = Object.assign({}, r.materials || {});
+        const homeworks = Object.assign({}, r.homeworks || {});
+        const doneItems = Object.assign({}, r.doneItems || {});
+        if (Array.isArray(r.items)) {
+          r.items.forEach(it => {
+            if (!it || !it.key) return;
+            const val = [it.unit, it.page].filter(Boolean).join(' ').trim();
+            if (HW_TAGS.includes(it.key)) {
+              homeworks[it.key] = val;
+              if (it.done) doneItems['h:' + it.key] = true;
+            } else {
+              materials[it.key] = val;
+              if (it.done) doneItems['m:' + it.key] = true;
+            }
+          });
+        }
+        return {
+          id: r.id || ('r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+          classId: r.classId || '',
+          student: r.student || r.studentName || '',
+          date: r.date || '',
+          lesson: r.lesson || '',
+          materials,
+          homeworks,
+          note: r.note || '',
+          status: r.status || 'pending',
+          scheduledDate: r.scheduledDate || '',
+          scheduledTime: r.scheduledTime || r.scheduledAt || '',
+          doneItems
+        };
+      });
+
+      return {
+        levels: levels.length ? levels : ['TEPI04'],
+        classes,
+        syllabi,
+        records
+      };
+    }
+
     function loadData() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.classes)) {
-            appData = parsed;
-            if (!appData.levels) appData.levels = ['TEPI04'];
-            if (!appData.syllabi) appData.syllabi = {};
-            if (!appData.records) appData.records = [];
+            appData = normalizeAppData(parsed);
+            if (!appData.levels.includes(selectedSylLevel)) {
+              selectedSylLevel = appData.levels[0] || '';
+            }
             return;
           }
         }
@@ -1087,19 +1172,6 @@
 
     function getClassById(id) {
       return (appData.classes || []).find(c => c.id === id) || null;
-    }
-
-    function updateHeaderLiveStats() {
-      const el = document.getElementById('header-live-stats');
-      if (!el) return;
-      const pending = (appData.records || []).filter(r => r.status === 'pending').length;
-      const scheduled = (appData.records || []).filter(r => r.status === 'scheduled').length;
-      const done = (appData.records || []).filter(r => r.status === 'done').length;
-      el.innerHTML = `
-        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">🔴 待約 ${pending}</span>
-        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">🟡 已約 ${scheduled}</span>
-        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">🟢 完成 ${done}</span>
-      `;
     }
 
     // =========================================================================
@@ -1593,10 +1665,15 @@
         try {
           const parsed = JSON.parse(String(reader.result));
           if (parsed && Array.isArray(parsed.classes)) {
-            appData = parsed;
+            appData = normalizeAppData(parsed);
+            if (!appData.levels.includes(selectedSylLevel)) {
+              selectedSylLevel = appData.levels[0] || '';
+            }
             saveData();
             refreshAllViews();
-            showToast('已還原 JSON 備份');
+            showToast('已還原 JSON 備份（已自動轉換舊版格式）');
+          } else {
+            showToast('備份檔缺少班級資料', '!');
           }
         } catch (e) {
           showToast('JSON 格式錯誤', '!');
@@ -1610,17 +1687,32 @@
         appData.records = [];
         saveData();
         refreshAllViews();
-        showToast('已清空補課紀錄');
+        showToast('已清空所有補課紀錄');
       });
     }
 
     function confirmResetDemoData() {
-      openConfirmModal('重設為範例資料', '確定要重設回預設的範例資料嗎？', () => {
+      openConfirmModal('重設為範例資料', '確定要重設為初始範例資料嗎？目前的班級、課綱與補課紀錄將會被覆蓋。', () => {
         appData = createDefaultData();
+        selectedSylLevel = appData.levels[0] || '';
         saveData();
         refreshAllViews();
         showToast('已重設為範例資料');
       });
+    }
+
+    function updateHeaderLiveStats() {
+      const container = document.getElementById('header-live-stats');
+      if (!container) return;
+      const records = Array.isArray(appData.records) ? appData.records : [];
+      const pending = records.filter(r => r.status === 'pending').length;
+      const scheduled = records.filter(r => r.status === 'scheduled').length;
+      const done = records.filter(r => r.status === 'done').length;
+      container.innerHTML = `
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">🔴 待約 ${pending}</span>
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">🟡 已約 ${scheduled}</span>
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">🟢 完成 ${done}</span>
+      `;
     }
 
     function refreshAllViews() {
