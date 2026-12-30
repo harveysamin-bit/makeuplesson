@@ -8,13 +8,15 @@
   <meta name="apple-mobile-web-app-title" content="補課追蹤" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#ffffff" id="meta-theme-color" />
-  <title>學生請假與補課進度追蹤</title>
+  <title>學生請假與補課進度追蹤（級數課綱版）</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS for Excel (.xlsx / .xls / .csv) read & write -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- PDF.js 3.11.174 for browser-side PDF syllabus parsing -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Supabase JS v2 SDK for Google Auth & Cloud Sync -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Google Fonts: Noto Sans TC & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -128,9 +130,13 @@
           </button>
         </div>
 
-        <!-- 頂部右側：即時統計 + 桌面版暗黑模式切換 -->
+        <!-- 頂部右側：即時統計 + 雲端同步 + 桌面版暗黑模式切換 -->
         <div class="flex items-center justify-between md:justify-end gap-2 flex-wrap">
           <div id="header-live-stats" class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <!-- 由 JS 動態產生 -->
+          </div>
+          <!-- 雲端帳號狀態 / Google 登入按鈕 -->
+          <div id="header-auth-area" class="flex items-center gap-1.5 shrink-0">
             <!-- 由 JS 動態產生 -->
           </div>
           <button type="button" onclick="cycleThemeMode()" class="hidden md:inline-flex px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold items-center gap-1.5 transition-colors shrink-0" title="切換淺色 / 深色 / 跟隨系統">
@@ -580,6 +586,47 @@
         </div>
       </div>
 
+      <!-- Supabase 雲端同步（跨裝置共用） -->
+      <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4 transition-colors">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-800 dark:text-slate-100">Supabase 雲端同步（跨裝置共用）</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">使用 Google 帳號登入，在家裡電腦、公司電腦與手機自動同步同一份資料。</p>
+          </div>
+          <button type="button" onclick="toggleSupabaseConfigPanel()" id="sb-toggle-config-btn" class="self-start sm:self-auto min-h-[34px] px-3 py-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl transition-colors">
+            顯示連線設定
+          </button>
+        </div>
+
+        <div id="supabase-status-card" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div id="supabase-status-text" class="text-xs text-slate-600 dark:text-slate-300">尚未設定 Supabase 連線（目前僅使用本機離線儲存）</div>
+          <div id="supabase-status-actions" class="flex flex-wrap items-center gap-2 shrink-0"></div>
+        </div>
+
+        <!-- 預設隱藏的連線金鑰輸入區 -->
+        <div id="supabase-config-panel" class="hidden space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label for="sb-url-input" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Project URL</label>
+              <input type="text" id="sb-url-input" placeholder="https://xxxxxxxx.supabase.co" class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900" />
+            </div>
+            <div>
+              <label for="sb-key-input" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Publishable / anon public key</label>
+              <input type="text" id="sb-key-input" placeholder="sb_publishable_... 或 eyJhbGciOiJIUzI1NiIs..." class="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" onclick="saveSupabaseConfig()" class="min-h-[42px] px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors">
+              儲存並連線 Supabase
+            </button>
+            <button type="button" onclick="clearSupabaseConfig()" class="min-h-[42px] px-4 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600 text-xs sm:text-sm font-semibold rounded-xl transition-colors">
+              清除連線設定
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- 備份與重設區 -->
       <div class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-4 transition-colors">
         <div>
@@ -734,10 +781,21 @@
 
   <script>
     // =========================================================================
-    // 0. 顯示模式（淺色 / 深色 / 跟隨系統）
+    // 0. 顯示模式（淺色 / 深色 / 跟隨系統）與 Supabase 雲端狀態
     // =========================================================================
     const THEME_KEY = 'makeup_tracker_theme';
+    const SB_CONFIG_KEY = 'makeup_tracker_supabase_cfg';
     let currentThemeMode = 'system';
+
+    // Supabase 雲端同步狀態
+    let supabaseClient = null;
+    let currentUser = null;
+    let cloudSyncTimer = null;
+    let cloudSyncStatus = 'offline'; // 'offline' | 'idle' | 'syncing' | 'synced' | 'error'
+
+    // 若你想把 Supabase 金鑰直接寫死在程式裡（不用每台裝置貼一次），可填在這裡：
+    const DEFAULT_SUPABASE_URL = '';
+    const DEFAULT_SUPABASE_ANON_KEY = '';
 
     function initThemeMode() {
       try {
@@ -1085,7 +1143,6 @@
           }
         ],
         syllabi: [
-          // TEPI01：3 筆範例（純課次）
           {
             id: 'syl_t1_1',
             level: 'TEPI01',
@@ -1123,7 +1180,6 @@
             ],
             note: 'Casper班與 Bella班共用此課綱'
           },
-          // TEPI02：2 筆範例（純課次）
           {
             id: 'syl_t2_1',
             level: 'TEPI02',
@@ -1148,7 +1204,6 @@
             ],
             note: '範例：可於批次請假下拉選單帶入進度'
           },
-          // TEPI04：完整 25 堂課綱
           ...createTepi04Syllabi()
         ],
         records: [
@@ -1368,6 +1423,253 @@
       }
       if (!skipUI) {
         updateHeaderLiveStats(data);
+        scheduleCloudSave();
+      }
+    }
+
+    // =========================================================================
+    // 3.5 Supabase Google 登入與雲端自動同步
+    // =========================================================================
+    function getSavedSupabaseConfig() {
+      try {
+        const raw = localStorage.getItem(SB_CONFIG_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.url && parsed.anonKey) return parsed;
+        }
+      } catch (e) {}
+      if (DEFAULT_SUPABASE_URL && DEFAULT_SUPABASE_ANON_KEY) {
+        return { url: DEFAULT_SUPABASE_URL, anonKey: DEFAULT_SUPABASE_ANON_KEY };
+      }
+      return null;
+    }
+
+    async function initSupabase() {
+      const cfg = getSavedSupabaseConfig();
+      const urlInput = document.getElementById('sb-url-input');
+      const keyInput = document.getElementById('sb-key-input');
+      if (urlInput && cfg) urlInput.value = cfg.url;
+      if (keyInput && cfg) keyInput.value = cfg.anonKey;
+
+      if (!cfg || !window.supabase) {
+        supabaseClient = null;
+        currentUser = null;
+        cloudSyncStatus = 'offline';
+        renderAuthUI();
+        return;
+      }
+
+      try {
+        supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        currentUser = session ? session.user : null;
+        cloudSyncStatus = currentUser ? 'idle' : 'offline';
+        renderAuthUI();
+
+        if (currentUser) {
+          await syncFromCloudOnLogin();
+        }
+
+        supabaseClient.auth.onAuthStateChange(async (event, session) => {
+          currentUser = session ? session.user : null;
+          if (event === 'SIGNED_IN' && currentUser) {
+            renderAuthUI();
+            await syncFromCloudOnLogin();
+          } else if (event === 'SIGNED_OUT') {
+            cloudSyncStatus = 'offline';
+            renderAuthUI();
+          }
+        });
+      } catch (err) {
+        console.error('Supabase 初始化失敗', err);
+        cloudSyncStatus = 'error';
+        renderAuthUI();
+      }
+    }
+
+    function saveSupabaseConfig() {
+      const url = (document.getElementById('sb-url-input').value || '').trim();
+      const anonKey = (document.getElementById('sb-key-input').value || '').trim();
+      if (!url || !anonKey) {
+        showToast('請同時填入 Project URL 與 Publishable / anon public key', '!');
+        return;
+      }
+      localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({ url, anonKey }));
+      const panel = document.getElementById('supabase-config-panel');
+      const btn = document.getElementById('sb-toggle-config-btn');
+      if (panel) panel.classList.add('hidden');
+      if (btn) btn.textContent = '顯示連線設定';
+      showToast('已儲存 Supabase 連線設定，正在連線...', '✓');
+      initSupabase();
+    }
+
+    function toggleSupabaseConfigPanel() {
+      const panel = document.getElementById('supabase-config-panel');
+      const btn = document.getElementById('sb-toggle-config-btn');
+      if (!panel || !btn) return;
+      const isHidden = panel.classList.toggle('hidden');
+      btn.textContent = isHidden ? '顯示連線設定' : '隱藏連線設定';
+    }
+
+    function clearSupabaseConfig() {
+      localStorage.removeItem(SB_CONFIG_KEY);
+      const urlInput = document.getElementById('sb-url-input');
+      const keyInput = document.getElementById('sb-key-input');
+      if (urlInput) urlInput.value = '';
+      if (keyInput) keyInput.value = '';
+      if (supabaseClient) supabaseClient.auth.signOut().catch(() => {});
+      supabaseClient = null;
+      currentUser = null;
+      cloudSyncStatus = 'offline';
+      renderAuthUI();
+      showToast('已清除 Supabase 設定', '✓');
+    }
+
+    async function signInWithGoogle() {
+      if (!supabaseClient) {
+        switchTab('settings');
+        showToast('請先在「班級與名單」填入 Supabase 連線資訊', '!');
+        return;
+      }
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin + window.location.pathname
+        }
+      });
+      if (error) {
+        console.error(error);
+        showToast('Google 登入失敗：' + error.message, '!');
+      }
+    }
+
+    async function signOutCloud() {
+      if (!supabaseClient) return;
+      await supabaseClient.auth.signOut();
+      currentUser = null;
+      cloudSyncStatus = 'offline';
+      renderAuthUI();
+      showToast('已登出 Google 帳號（本機資料仍保留）', '✓');
+    }
+
+    async function syncFromCloudOnLogin() {
+      if (!supabaseClient || !currentUser) return;
+      cloudSyncStatus = 'syncing';
+      renderAuthUI();
+      try {
+        const { data, error } = await supabaseClient
+          .from('user_app_data')
+          .select('payload, updated_at')
+          .eq('user_id', currentUser.id)
+          .maybeSingle();
+
+        if (error) throw error;
+
+        if (data && data.payload) {
+          appData = migrateData(data.payload);
+          activeSyllabusLevel = appData.levels[0] || '';
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+          updateHeaderLiveStats(appData);
+          if (currentTab === 'tracking') renderTrackingView();
+          else if (currentTab === 'entry') initEntryView();
+          else if (currentTab === 'syllabus') renderSyllabusView();
+          else if (currentTab === 'settings') renderSettingsView();
+          cloudSyncStatus = 'synced';
+          showToast('已同步雲端最新資料', '✓');
+        } else {
+          await pushToCloudNow();
+          showToast('首次登入，已將本機資料備份至雲端', '✓');
+        }
+      } catch (err) {
+        console.error('雲端同步失敗', err);
+        cloudSyncStatus = 'error';
+        showToast('雲端讀取失敗，請確認 user_app_data 資料表已建立', '!');
+      }
+      renderAuthUI();
+    }
+
+    function scheduleCloudSave() {
+      if (!supabaseClient || !currentUser) return;
+      cloudSyncStatus = 'syncing';
+      renderAuthUI();
+      if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => {
+        pushToCloudNow();
+      }, 900);
+    }
+
+    async function pushToCloudNow() {
+      if (!supabaseClient || !currentUser) return;
+      cloudSyncStatus = 'syncing';
+      renderAuthUI();
+      try {
+        const { error } = await supabaseClient
+          .from('user_app_data')
+          .upsert({
+            user_id: currentUser.id,
+            payload: appData,
+            updated_at: new Date().toISOString()
+          });
+        if (error) throw error;
+        cloudSyncStatus = 'synced';
+      } catch (err) {
+        console.error('雲端上傳失敗', err);
+        cloudSyncStatus = 'error';
+      }
+      renderAuthUI();
+    }
+
+    function renderAuthUI() {
+      const headerArea = document.getElementById('header-auth-area');
+      const statusText = document.getElementById('supabase-status-text');
+      const statusActions = document.getElementById('supabase-status-actions');
+      const hasCfg = Boolean(getSavedSupabaseConfig());
+
+      const statusBadgeMap = {
+        offline: '',
+        idle: '<span class="text-[11px] font-semibold text-slate-500">已連線</span>',
+        syncing: '<span class="text-[11px] font-semibold text-amber-600 dark:text-amber-400">同步中...</span>',
+        synced: '<span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">已同步</span>',
+        error: '<span class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">同步異常</span>'
+      };
+
+      if (headerArea) {
+        if (!hasCfg) {
+          headerArea.innerHTML = '';
+        } else if (currentUser) {
+          const shortName = currentUser.user_metadata?.name || currentUser.email?.split('@')[0] || '已登入';
+          headerArea.innerHTML = `
+            <button type="button" onclick="pushToCloudNow()" class="min-h-[34px] px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center gap-1.5" title="點擊立即同步至雲端">
+              <span class="max-w-[80px] truncate">${escapeHtml(shortName)}</span>
+              ${statusBadgeMap[cloudSyncStatus] || ''}
+            </button>
+          `;
+        } else {
+          headerArea.innerHTML = `
+            <button type="button" onclick="signInWithGoogle()" class="min-h-[34px] px-3 py-1 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors">
+              Google 登入同步
+            </button>
+          `;
+        }
+      }
+
+      if (statusText && statusActions) {
+        if (!hasCfg) {
+          statusText.innerHTML = '尚未設定 Supabase 連線（目前僅使用本機離線儲存）';
+          statusActions.innerHTML = '';
+        } else if (currentUser) {
+          statusText.innerHTML = `已登入：<b>${escapeHtml(currentUser.email || '')}</b> · ${statusBadgeMap[cloudSyncStatus] || '已連線'}`;
+          statusActions.innerHTML = `
+            <button type="button" onclick="syncFromCloudOnLogin()" class="min-h-[36px] px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg">拉取雲端</button>
+            <button type="button" onclick="pushToCloudNow()" class="min-h-[36px] px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg">立即備份至雲端</button>
+            <button type="button" onclick="signOutCloud()" class="min-h-[36px] px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-semibold rounded-lg">登出</button>
+          `;
+        } else {
+          statusText.innerHTML = '已設定 Supabase 連線，請登入 Google 帳號以啟用跨裝置自動同步';
+          statusActions.innerHTML = `
+            <button type="button" onclick="signInWithGoogle()" class="min-h-[38px] px-4 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-lg">使用 Google 帳號登入</button>
+          `;
+        }
       }
     }
 
@@ -1597,7 +1899,6 @@
         filterClassId = 'all';
       }
 
-      // 1. 班級篩選膠囊按鈕
       const pillsEl = document.getElementById('filter-class-pills');
       const totalUnfinished = appData.records.filter(r => r.status !== 'done').length;
       const allActive = filterClassId === 'all';
@@ -1620,7 +1921,6 @@
       });
       pillsEl.innerHTML = classPillsHtml.join('');
 
-      // 2. 級數下拉選單
       const levelSel = document.getElementById('filter-level');
       const prevLevel = levelSel.value || 'all';
       const levelOptions = Array.from(new Set([
@@ -1636,7 +1936,6 @@
       levelSel.value = (prevLevel === 'all' || prevLevel === '__none__' || levelOptions.includes(prevLevel)) ? prevLevel : 'all';
       const selectedLevel = levelSel.value;
 
-      // 3. 狀態篩選按鈕樣式
       ['unfinished', 'all', 'done'].forEach(st => {
         const btn = document.getElementById(`filter-status-${st}`);
         if (!btn) return;
@@ -1649,7 +1948,6 @@
         }
       });
 
-      // 4. 篩選紀錄
       const query = (document.getElementById('filter-search').value || '').trim().toLowerCase();
       const filtered = appData.records.filter(r => {
         if (filterClassId !== 'all' && r.classId !== filterClassId) return false;
@@ -1665,7 +1963,6 @@
         return true;
       });
 
-      // 5. 依學生歸類
       const groupMap = new Map();
       filtered.forEach(rec => {
         const key = rec.studentId || `${rec.classId}_${rec.studentName}`;
@@ -3942,6 +4239,7 @@
       initExcelDropzone();
       updateHeaderLiveStats();
       switchTab('tracking');
+      initSupabase();
     };
   </script>
 </body>
