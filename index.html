@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="補課追蹤" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#ffffff" id="meta-theme-color" />
-  <title>學生請假與補課進度追蹤（級數課綱版）</title>
+  <title>學生請假與補課進度追蹤</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS for Excel (.xlsx / .xls / .csv) read & write -->
@@ -117,7 +117,7 @@
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <h1 class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 leading-tight">請假與補課追蹤</h1>
-                <span class="px-2 py-0.5 text-[11px] font-semibold bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 rounded-full">級數版</span>
+                <span class="px-2 py-0.5 text-[11px] font-semibold bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 rounded-full">Beta版</span>
               </div>
               <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">同級數共用課綱 · 依堂數（Day 1～25）管理</p>
             </div>
@@ -1373,9 +1373,9 @@
         const doneMap = r.doneItems || {};
         const coreDone = coreEntries.filter(([k]) => doneMap['m:' + k]).length;
         const coreHtml = coreEntries.map(([k, v]) => `
-          <label class="flex items-center gap-2 text-xs sm:text-sm cursor-pointer">
-            <input type="checkbox" ${doneMap['m:' + k] ? 'checked' : ''} onchange="toggleRecordItemDone('${r.id}','m','${escapeHtml(k)}')" class="w-4 h-4 rounded" />
-            <span class="${doneMap['m:' + k] ? 'line-through text-slate-400' : 'text-slate-700 dark:text-slate-200'}"><b>${escapeHtml(k)}</b> ${escapeHtml(v)}</span>
+          <label class="flex items-center gap-3 min-h-[48px] px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer ${doneMap['m:' + k] ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70' : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-brand-300 dark:hover:border-brand-700'}">
+            <input type="checkbox" ${doneMap['m:' + k] ? 'checked' : ''} onchange="toggleRecordItemDone('${r.id}','m','${escapeHtml(k)}')" class="w-5 h-5 rounded shrink-0" />
+            <span class="text-sm sm:text-[15px] leading-snug ${doneMap['m:' + k] ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}"><b class="font-bold mr-1">${escapeHtml(k)}</b>${escapeHtml(v)}</span>
           </label>
         `).join('');
         const hwHtml = hwEntries.length ? `<details class="mt-2 text-xs text-slate-500 dark:text-slate-400"><summary class="cursor-pointer font-medium">作業與拼字（${hwEntries.length} 項）</summary><div class="mt-1.5 space-y-1 pl-2">${hwEntries.map(([k, v]) => `<div><b>${escapeHtml(k)}</b>：${escapeHtml(v)}</div>`).join('')}</div></details>` : '';
@@ -1415,7 +1415,7 @@
                 <button type="button" onclick="deleteRecord('${r.id}')" class="min-h-[34px] px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-rose-600">刪除</button>
               </div>
             </div>
-            <div class="space-y-1.5">${coreHtml || '<span class="text-xs text-slate-400">無核心教材</span>'}</div>
+            <div class="space-y-2">${coreHtml || '<span class="text-xs text-slate-400">無核心教材</span>'}</div>
             ${hwHtml}
             ${r.note ? `<p class="text-xs text-slate-500 dark:text-slate-400">備註：${escapeHtml(r.note)}</p>` : ''}
             ${scheduledHtml}
