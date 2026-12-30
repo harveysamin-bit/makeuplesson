@@ -1,0 +1,3042 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>學生請假與補課進度追蹤（級數課綱版）</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for Excel (.xlsx / .xls / .csv) read & write -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- PDF.js 3.11.174 for browser-side PDF syllabus parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#f4f6f9',
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f4f6f9;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    input[type="checkbox"] {
+      accent-color: #4f46e5;
+    }
+    .dropzone-active {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+
+  <!-- ==================== 頂部導覽列 ==================== -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <!-- 上層：標題、即時統計 -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-bold text-slate-800 leading-tight">學生請假與補課進度追蹤</h1>
+              <span class="px-2 py-0.5 text-[11px] font-semibold bg-brand-50 text-brand-700 border border-brand-200 rounded-full">級數課綱版</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">同級數班級共用課綱 · 支援依日期自動帶入與手動選課次</p>
+          </div>
+        </div>
+
+        <!-- 頂部即時統計徽章 -->
+        <div id="header-live-stats" class="flex items-center gap-2 flex-wrap">
+          <!-- 由 JS 動態產生 -->
+        </div>
+      </div>
+
+      <!-- 下層：4 個主要分頁 -->
+      <nav class="flex bg-slate-100 p-1 rounded-xl mb-3 overflow-x-auto gap-1" aria-label="主要導覽">
+        <button type="button" onclick="switchTab('tracking')" id="tab-tracking" class="flex-1 min-w-[96px] px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <span>📋</span><span>補課追蹤</span>
+        </button>
+        <button type="button" onclick="switchTab('entry')" id="tab-entry" class="flex-1 min-w-[96px] px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <span>➕</span><span>批次請假</span>
+        </button>
+        <button type="button" onclick="switchTab('syllabus')" id="tab-syllabus" class="flex-1 min-w-[104px] px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <span>📚</span><span>級數課綱庫</span>
+        </button>
+        <button type="button" onclick="switchTab('settings')" id="tab-settings" class="flex-1 min-w-[104px] px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <span>⚙️</span><span>班級與名單</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== 主要內容區 ==================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5">
+
+    <!-- ==================== 分頁 1：📋 補課追蹤 ==================== -->
+    <section id="view-tracking" class="space-y-4 fade-in">
+      <!-- 篩選工具列 -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3.5">
+        <!-- 班級快速篩選膠囊按鈕 -->
+        <div class="flex items-center gap-2 flex-wrap" id="filter-class-pills">
+          <!-- 由 JS 動態產生 -->
+        </div>
+
+        <!-- 級數下拉 + 狀態篩選 + 搜尋框 -->
+        <div class="flex flex-col lg:flex-row gap-3 pt-2.5 border-t border-slate-100">
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- 級數篩選下拉 -->
+            <select id="filter-level" onchange="renderTrackingView()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs sm:text-sm font-medium rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <!-- 由 JS 動態產生 -->
+            </select>
+
+            <!-- 狀態篩選 -->
+            <div class="flex bg-slate-100 p-1 rounded-xl gap-0.5">
+              <button type="button" onclick="setFilterStatus('unfinished')" id="filter-status-unfinished" class="px-2.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all">未完成</button>
+              <button type="button" onclick="setFilterStatus('all')" id="filter-status-all" class="px-2.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all">全部</button>
+              <button type="button" onclick="setFilterStatus('done')" id="filter-status-done" class="px-2.5 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all">已完成</button>
+            </div>
+          </div>
+
+          <!-- 學生／課次搜尋 -->
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input type="text" id="filter-search" oninput="renderTrackingView()" placeholder="搜尋學生姓名、課次標籤（如 Lesson 1）或備註..." class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-colors" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 依學生歸類卡片清單 -->
+      <div id="student-cards-container" class="space-y-3.5">
+        <!-- 由 JS 動態產生 -->
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 2：➕ 批次請假 ==================== -->
+    <section id="view-entry" class="hidden space-y-5 fade-in">
+      <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
+        <div class="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">批次登記請假與當天進度</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">選擇班級與日期，系統會自動偵測已登記進度或對應級數的課綱，亦可手動選擇課次帶入。</p>
+          </div>
+          <button type="button" onclick="clearEntryProgress(true)" class="self-start sm:self-auto px-3 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-700 hover:bg-slate-100 border border-slate-200 rounded-xl transition-colors">
+            清空目前進度
+          </button>
+        </div>
+
+        <!-- 步驟 1：選擇班級、級數與請假日期 -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <div class="md:col-span-5">
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">1. 選擇班級</label>
+            <select id="entry-class" onchange="onEntryClassOrDateChange()" class="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white">
+              <!-- 由 JS 產生 -->
+            </select>
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">綁定級數</label>
+            <div id="entry-level-badge" class="min-h-[42px] flex items-center">
+              <!-- 由 JS 動態產生徽章或快速綁定按鈕 -->
+            </div>
+          </div>
+          <div class="md:col-span-4">
+            <label class="block text-sm font-semibold text-slate-700 mb-1.5">請假日期</label>
+            <input type="date" id="entry-date" onchange="onEntryClassOrDateChange()" class="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white" />
+          </div>
+        </div>
+
+        <!-- 步驟 2：從級數課綱帶入進度（提示條 + 手動選課次下拉） -->
+        <div class="space-y-3 pt-1">
+          <!-- 自動偵測提示條 -->
+          <div id="entry-autofill-banner" class="hidden rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border fade-in">
+            <div class="flex items-start gap-2.5">
+              <span id="entry-autofill-icon" class="text-lg leading-none mt-0.5">📌</span>
+              <div class="text-sm">
+                <p id="entry-autofill-title" class="font-semibold"></p>
+                <p id="entry-autofill-desc" class="text-xs mt-0.5"></p>
+              </div>
+            </div>
+            <div id="entry-autofill-actions" class="flex flex-wrap gap-1.5 shrink-0"></div>
+          </div>
+
+          <!-- 手動選課次下拉選單（當該班有綁定級數且該級數有課綱時常駐顯示） -->
+          <div id="entry-syllabus-picker-wrap" class="hidden bg-indigo-50/60 border border-indigo-200/80 rounded-xl p-3.5 space-y-2">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <label for="entry-syllabus-select" id="entry-syllabus-picker-label" class="text-xs sm:text-sm font-bold text-indigo-900">
+                📚 從課綱選擇課次
+              </label>
+              <span class="text-[11px] text-indigo-600">可隨時手動切換或補帶純課次進度</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <select id="entry-syllabus-select" onchange="applySelectedSyllabusInEntry()" class="flex-1 bg-white border border-indigo-200 text-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <!-- 由 JS 產生 -->
+              </select>
+              <button type="button" onclick="applySelectedSyllabusInEntry()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors shrink-0">
+                帶入進度
+              </button>
+            </div>
+            <!-- 提示同步日期按鈕區 -->
+            <div id="entry-sync-date-wrap" class="hidden pt-1 flex items-center gap-2 text-xs text-indigo-800">
+              <span id="entry-sync-date-text"></span>
+              <button type="button" id="entry-sync-date-btn" onclick="syncEntryDateToSyllabus()" class="px-2.5 py-1 bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-300 font-semibold rounded-lg transition-colors"></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 步驟 3：填寫/微調課次標籤與當天進度 -->
+        <div class="space-y-5 pt-4 border-t border-slate-100">
+          <!-- 課次標籤（獨立短欄位） -->
+          <div class="max-w-xs">
+            <label for="entry-lesson" class="block text-sm font-semibold text-slate-700 mb-1.5">3. 課次標籤 <span class="text-xs font-normal text-slate-400">（選填，如 Lesson 3、Day 1）</span></label>
+            <input type="text" id="entry-lesson" placeholder="例如：Lesson 1、Day 2、W3..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white" />
+          </div>
+
+          <!-- 教材按鈕群 -->
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-2">當日教材進度 <span class="text-xs font-normal text-slate-400">（點選按鈕才展開輸入列）</span></label>
+            <div id="entry-material-tags" class="flex flex-wrap gap-2 mb-2.5"></div>
+            <div id="entry-material-inputs" class="space-y-2"></div>
+          </div>
+
+          <!-- 作業按鈕群 -->
+          <div>
+            <label class="block text-sm font-semibold text-slate-700 mb-2">當日作業 <span class="text-xs font-normal text-slate-400">（點選按鈕才展開輸入列）</span></label>
+            <div id="entry-homework-tags" class="flex flex-wrap gap-2 mb-2.5"></div>
+            <div id="entry-homework-inputs" class="space-y-2"></div>
+          </div>
+
+          <!-- 備註欄 -->
+          <div>
+            <label for="entry-note" class="block text-sm font-semibold text-slate-700 mb-1.5">當日備註 <span class="text-xs font-normal text-slate-400">（選填：如小考範圍、發放講義等）</span></label>
+            <textarea id="entry-note" rows="2" placeholder="例如：發下寒假閱讀單、下堂課考 Unit 3 單字..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white"></textarea>
+          </div>
+        </div>
+
+        <!-- 步驟 4：勾選請假學生並批次建立 -->
+        <div class="pt-4 border-t border-slate-100 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="block text-sm font-semibold text-slate-700">4. 勾選請假學生 <span class="text-xs font-normal text-slate-400">（可複選）</span></label>
+            <div class="flex items-center gap-3">
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
+                <input type="checkbox" id="entry-allow-dup-student" onchange="renderEntryStudentsGrid()" class="w-3.5 h-3.5 rounded" />
+                <span>允許重複登記當日已請假學生</span>
+              </label>
+              <button type="button" onclick="selectAllEntryStudents(true)" class="text-xs text-brand-600 hover:text-brand-700 font-semibold px-2 py-1 rounded-lg hover:bg-brand-50">全選</button>
+              <button type="button" onclick="selectAllEntryStudents(false)" class="text-xs text-slate-500 hover:text-slate-700 font-medium px-2 py-1 rounded-lg hover:bg-slate-100">取消全選</button>
+            </div>
+          </div>
+
+          <div id="entry-students-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+            <!-- 由 JS 產生 -->
+          </div>
+
+          <!-- 儲存按鈕列 -->
+          <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p id="entry-summary-hint" class="text-sm text-slate-500">尚未勾選學生</p>
+            <button type="button" onclick="saveBatchLeave()" id="entry-save-btn" class="w-full sm:w-auto px-6 py-3 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+              </svg>
+              <span id="entry-save-btn-text">儲存並建立 0 筆補課紀錄</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 3：📚 級數課綱庫 ==================== -->
+    <section id="view-syllabus" class="hidden space-y-5 fade-in">
+      <!-- 頂部：選擇與管理目標級數 -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">📚 級數課綱庫</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">課綱依級數歸檔，綁定相同級數的班級將即時共用更新。</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openCreateLevelModal()" class="px-3.5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors">
+              ＋ 新增級數
+            </button>
+          </div>
+        </div>
+
+        <!-- 級數膠囊卡片列 -->
+        <div id="syllabus-level-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <!-- 由 JS 動態產生 -->
+        </div>
+      </div>
+
+      <!-- 區塊 A：匯入課綱至 {目前級數} -->
+      <div id="syllabus-import-container" class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <h3 id="syllabus-import-heading" class="text-base font-bold text-slate-800">匯入課綱至 TEPI01</h3>
+          <!-- 3 種匯入方式切換頁籤 -->
+          <div class="flex bg-slate-100 p-1 rounded-xl gap-0.5 overflow-x-auto">
+            <button type="button" onclick="switchSyllabusImportTab('pdf')" id="syl-tab-pdf" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap">📄 上傳 PDF 自動解析</button>
+            <button type="button" onclick="switchSyllabusImportTab('text')" id="syl-tab-text" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap">📝 貼上文字解析</button>
+            <button type="button" onclick="switchSyllabusImportTab('manual')" id="syl-tab-manual" class="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-all whitespace-nowrap">✍️ 手動單筆新增</button>
+          </div>
+        </div>
+
+        <!-- 共用年份與跨年判斷選項（PDF / 文字模式共用） -->
+        <div id="syl-year-options" class="flex flex-wrap items-center gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div class="flex items-center gap-2">
+            <label for="syl-default-year" class="text-xs font-semibold text-slate-700">預設年份：</label>
+            <select id="syl-default-year" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+              <option value="2028">2028</option>
+            </select>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+            <input type="checkbox" id="syl-cross-year" checked class="w-4 h-4 rounded" />
+            <span>跨年寒假自動判斷（1～3 月自動套用隔年）</span>
+          </label>
+        </div>
+
+        <!-- 頁籤 1：上傳 PDF 自動解析 -->
+        <div id="syl-panel-pdf" class="space-y-4">
+          <div id="pdf-dropzone" onclick="document.getElementById('pdf-file-input').click()" class="border-2 border-dashed border-slate-300 hover:border-brand-400 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-slate-50/70">
+            <input type="file" id="pdf-file-input" accept=".pdf" onchange="handlePdfFileSelect(event)" class="hidden" />
+            <div class="text-3xl mb-2">📑</div>
+            <p class="text-sm font-semibold text-slate-700">點擊選擇課綱 PDF 檔案，或將檔案拖曳至此</p>
+            <p class="text-xs text-slate-400 mt-1">全程於瀏覽器本地讀取文字層，自動偵測課次（Lesson/Day/W/第X堂）、日期、教材與作業</p>
+          </div>
+
+          <div id="pdf-loading" class="hidden bg-brand-50 border border-brand-200 rounded-xl p-4 flex items-center gap-3 text-sm text-brand-800 font-medium">
+            <span class="animate-spin text-lg">⏳</span>
+            <span>正在於瀏覽器本地解析 PDF 表格列，請稍候...</span>
+          </div>
+
+          <div id="pdf-scan-warning" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 fade-in">
+            <div class="flex items-start gap-2.5 text-sm text-amber-900">
+              <span class="text-xl leading-none mt-0.5">⚠️</span>
+              <div>
+                <p class="font-bold">無法擷取文字（可能為純圖片掃描檔）</p>
+                <p class="text-xs text-amber-800 mt-0.5">瀏覽器本地解析僅支援可選取文字的 PDF，建議改用「貼上文字解析」或「手動單筆新增」。</p>
+              </div>
+            </div>
+            <button type="button" onclick="switchSyllabusImportTab('text')" class="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl shrink-0">
+              切換至貼上文字解析
+            </button>
+          </div>
+        </div>
+
+        <!-- 頁籤 2：貼上文字解析 -->
+        <div id="syl-panel-text" class="hidden space-y-3">
+          <textarea id="syl-raw-textarea" rows="6" placeholder="可直接從 PDF / Excel / Word 複製貼上，例如：&#10;Lesson 1  1/15  SB U1 P.4-7  Reader P.2-5  WB P.2-3&#10;Lesson 2  Phonics Long a P.10-12  WE Animals P.8  SB Writing WS P.1&#10;Day 3  1/20  Experiment Volcano  SB U2 P.8-11  SSB P.4-5" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white"></textarea>
+          <div class="flex justify-end">
+            <button type="button" onclick="parsePastedSyllabusText()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-xl transition-colors flex items-center gap-1.5">
+              <span>🔍</span> 解析文字並預覽
+            </button>
+          </div>
+        </div>
+
+        <!-- 頁籤 3：手動單筆新增 -->
+        <div id="syl-panel-manual" class="hidden space-y-4 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">課次標籤 <span class="text-slate-400 font-normal">（與日期至少填一項）</span></label>
+              <input type="text" id="manual-syl-lesson" placeholder="如 Lesson 1、Day 2、W3..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">日期 <span class="text-slate-400 font-normal">（可留空建立純課次）</span></label>
+              <input type="date" id="manual-syl-date" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div class="space-y-2">
+            <p class="text-xs font-semibold text-slate-700">教材進度</p>
+            <div id="manual-syl-mat-tags" class="flex flex-wrap gap-1.5"></div>
+            <div id="manual-syl-mat-inputs" class="space-y-2"></div>
+          </div>
+          <div class="space-y-2">
+            <p class="text-xs font-semibold text-slate-700">作業</p>
+            <div id="manual-syl-hw-tags" class="flex flex-wrap gap-1.5"></div>
+            <div id="manual-syl-hw-inputs" class="space-y-2"></div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">備註</label>
+            <input type="text" id="manual-syl-note" placeholder="選填備註..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="saveManualSyllabusEntry()" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-colors">
+              ＋ 加入至目前級數課綱
+            </button>
+          </div>
+        </div>
+
+        <!-- 匯入預覽與校對表 -->
+        <div id="syllabus-preview-panel" class="hidden border-2 border-brand-200 bg-brand-50/30 rounded-2xl p-4 sm:p-5 space-y-4 fade-in">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-brand-200/70">
+            <div>
+              <h4 class="text-sm sm:text-base font-bold text-brand-900">✨ 解析預覽與校對表</h4>
+              <p id="syllabus-preview-summary" class="text-xs text-slate-600 mt-0.5"></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex items-center gap-3 text-xs font-medium text-slate-700 bg-white px-3 py-1.5 rounded-xl border border-slate-200">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="radio" name="syl-import-mode" value="merge" checked />
+                  <span>合併新增</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer text-rose-700">
+                  <input type="radio" name="syl-import-mode" value="replace" />
+                  <span>取代既有課綱</span>
+                </label>
+              </div>
+              <button type="button" onclick="cancelSyllabusPreview()" class="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-xs font-semibold rounded-xl">取消</button>
+              <button type="button" onclick="commitSyllabusImport()" id="syl-commit-btn" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors">
+                確認匯入至課綱
+              </button>
+            </div>
+          </div>
+
+          <div id="syllabus-preview-list" class="space-y-3 max-h-[560px] overflow-y-auto pr-1">
+            <!-- 由 JS 動態產生 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 區塊 B：{目前級數} 現有課綱列表 -->
+      <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h3 id="syllabus-list-heading" class="text-base font-bold text-slate-800">現有課綱列表</h3>
+            <p id="syllabus-list-shared-note" class="text-xs text-slate-500 mt-0.5"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="syllabus-search" oninput="renderSyllabusList()" placeholder="搜尋課次、日期、單元或頁數..." class="w-48 sm:w-56 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white" />
+            <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-medium">
+              <button type="button" onclick="setSyllabusSort('date')" id="syl-sort-date" class="px-2.5 py-1 rounded-lg transition-all">依日期</button>
+              <button type="button" onclick="setSyllabusSort('lesson')" id="syl-sort-lesson" class="px-2.5 py-1 rounded-lg transition-all">依課次</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="syllabus-saved-list" class="space-y-3">
+          <!-- 由 JS 動態產生 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 4：⚙️ 班級與名單 ==================== -->
+    <section id="view-settings" class="hidden space-y-6 fade-in">
+      <!-- 班級與級數綁定管理 -->
+      <div class="space-y-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">🏫 班級與級數綁定管理</h2>
+            <p class="text-xs text-slate-500 mt-0.5">目前為範例綁定，您可隨時透過各班下拉選單修改級數；同級數班級共用同一份課綱。</p>
+          </div>
+          <div class="flex gap-2">
+            <input type="text" id="new-class-name" onkeydown="if(event.key==='Enter') addNewClass();" placeholder="新增班級名稱..." class="w-40 sm:w-48 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white" />
+            <button type="button" onclick="addNewClass()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl transition-colors shrink-0">
+              ＋ 新增班級
+            </button>
+          </div>
+        </div>
+
+        <div id="settings-classes-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- 由 JS 動態產生 -->
+        </div>
+      </div>
+
+      <!-- Excel 學生名單匯入 -->
+      <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">📊 Excel 學生名單匯入</h2>
+            <p class="text-xs text-slate-500 mt-0.5">支援 `.xlsx`、`.xls`、`.csv`（含「班級、級數、學生姓名」或「每班一個分頁」）與直接複製貼上。</p>
+          </div>
+          <button type="button" onclick="downloadExcelTemplate()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 shrink-0">
+            <span>📥</span> 下載專屬 Excel 範本 (.xlsx)
+          </button>
+        </div>
+
+        <!-- 檔案拖曳區 -->
+        <div id="excel-dropzone" onclick="document.getElementById('excel-file-input').click()" class="border-2 border-dashed border-slate-300 hover:border-brand-400 rounded-2xl p-5 text-center cursor-pointer transition-colors bg-slate-50/70">
+          <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" onchange="handleExcelFileSelect(event)" class="hidden" />
+          <div class="text-2xl mb-1.5">📄</div>
+          <p class="text-sm font-semibold text-slate-700">點擊選擇 Excel 檔案，或拖曳至此</p>
+          <p class="text-xs text-slate-400 mt-1">支援欄位：班級、級數（選填，自動建立並綁定）、學生姓名（或英文名＋中文名自動合併）</p>
+        </div>
+
+        <!-- 匯入預覽區 -->
+        <div id="excel-preview-panel" class="hidden bg-brand-50/60 border border-brand-200 rounded-2xl p-4 space-y-3 fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-brand-900">匯入預覽確認</h3>
+              <p id="excel-preview-summary" class="text-xs text-brand-700 mt-0.5"></p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="cancelExcelPreview()" class="px-3.5 py-2 bg-white border border-slate-200 text-slate-600 text-xs font-semibold rounded-xl">取消</button>
+              <button type="button" onclick="commitExcelPreview()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-xs">✅ 確認匯入名單</button>
+            </div>
+          </div>
+          <div id="excel-preview-details" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-56 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Excel 直接複製貼上 -->
+        <div class="pt-3 border-t border-slate-100 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-700">⚡ Excel 直接複製貼上</h3>
+            <div class="flex bg-slate-100 p-1 rounded-xl shrink-0">
+              <button type="button" onclick="setPasteMode('multi-col')" id="paste-mode-multi" class="px-3 py-1 text-xs font-semibold rounded-lg transition-all">多欄貼上（班級 / [級數] / 姓名）</button>
+              <button type="button" onclick="setPasteMode('single-class')" id="paste-mode-single" class="px-3 py-1 text-xs font-semibold rounded-lg transition-all">指定單一班級</button>
+            </div>
+          </div>
+          <div id="paste-single-class-wrap" class="hidden flex items-center gap-2">
+            <label class="text-xs font-semibold text-slate-600">匯入至：</label>
+            <select id="paste-target-class" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-sm font-medium"></select>
+          </div>
+          <textarea id="excel-paste-textarea" rows="4" placeholder="範例（從 Excel 複製兩欄或三欄直接貼上）：&#10;Casper班	TEPI01	Amy 陳艾米&#10;Bella班	Chloe 張語桐" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white"></textarea>
+          <div class="flex justify-end">
+            <button type="button" onclick="parsePastedExcelText()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors">
+              🔍 解析貼上內容
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 備份與重設區 -->
+      <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">💾 備份與重設</h2>
+          <p class="text-xs text-slate-500 mt-0.5">所有資料皆儲存於瀏覽器本機 `localStorage`（鍵值：`makeup_tracker_v3`），建議定期匯出 JSON 備份。</p>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+          <button type="button" onclick="exportDataJSON()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors">
+            ⬇️ 匯出全部資料 (JSON)
+          </button>
+          <label class="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs sm:text-sm font-semibold rounded-xl transition-colors cursor-pointer">
+            ⬆️ 還原 / 匯入備份 (JSON)
+            <input type="file" id="import-json-input" accept=".json" onchange="importDataJSON(event)" class="hidden" />
+          </label>
+          <button type="button" onclick="openClearDataModal()" class="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold rounded-xl transition-colors">
+            🧹 清空範例資料（保留 5 個班級）
+          </button>
+          <button type="button" onclick="confirmResetDemoData()" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold rounded-xl transition-colors ml-auto">
+            ↺ 重設為範例資料
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 通用 Modal 區域 ==================== -->
+  <!-- 確認對話框 -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100 fade-in">
+      <h3 id="confirm-modal-title" class="text-base font-bold text-slate-800">確認操作</h3>
+      <p id="confirm-modal-message" class="text-sm text-slate-600 mt-2 leading-relaxed"></p>
+      <div id="confirm-modal-extra" class="mt-3 hidden"></div>
+      <div class="flex justify-end gap-2.5 mt-5">
+        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">取消</button>
+        <button type="button" id="confirm-modal-btn" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 單筆文字輸入 Modal（新增/改名級數、班級改名） -->
+  <div id="prompt-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-100 fade-in">
+      <h3 id="prompt-modal-title" class="text-base font-bold text-slate-800">輸入名稱</h3>
+      <p id="prompt-modal-desc" class="text-xs text-slate-500 mt-1"></p>
+      <input type="text" id="prompt-modal-input" onkeydown="if(event.key==='Enter') submitPromptModal();" class="w-full mt-3 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white" />
+      <div class="flex justify-end gap-2.5 mt-5">
+        <button type="button" onclick="closePromptModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">取消</button>
+        <button type="button" onclick="submitPromptModal()" class="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 編輯單堂補課紀錄 Modal -->
+  <div id="edit-record-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-xl border border-slate-100 fade-in space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-800">編輯補課紀錄</h3>
+        <button type="button" onclick="closeEditRecordModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">請假日期</label>
+          <input type="date" id="edit-rec-date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">課次標籤（選填）</label>
+          <input type="text" id="edit-rec-lesson" placeholder="如 Lesson 1、Day 2..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+        </div>
+      </div>
+      <div class="space-y-2">
+        <p class="text-xs font-semibold text-slate-600">教材項目</p>
+        <div id="edit-rec-mat-tags" class="flex flex-wrap gap-1.5"></div>
+        <div id="edit-rec-mat-inputs" class="space-y-1.5"></div>
+      </div>
+      <div class="space-y-2">
+        <p class="text-xs font-semibold text-slate-600">作業項目</p>
+        <div id="edit-rec-hw-tags" class="flex flex-wrap gap-1.5"></div>
+        <div id="edit-rec-hw-inputs" class="space-y-1.5"></div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">備註</label>
+        <input type="text" id="edit-rec-note" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="closeEditRecordModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">取消</button>
+        <button type="button" onclick="saveEditedRecord()" class="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl">儲存修改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 編輯單筆級數課綱 Modal -->
+  <div id="edit-syl-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 shadow-xl border border-slate-100 fade-in space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="edit-syl-modal-title" class="text-base font-bold text-slate-800">編輯課綱</h3>
+        <button type="button" onclick="closeEditSylModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">課次標籤</label>
+          <input type="text" id="edit-syl-lesson" placeholder="如 Lesson 1、Day 2..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">日期（可留空）</label>
+          <input type="date" id="edit-syl-date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+        </div>
+      </div>
+      <div class="space-y-2">
+        <p class="text-xs font-semibold text-slate-600">教材進度</p>
+        <div id="edit-syl-mat-tags" class="flex flex-wrap gap-1.5"></div>
+        <div id="edit-syl-mat-inputs" class="space-y-1.5"></div>
+      </div>
+      <div class="space-y-2">
+        <p class="text-xs font-semibold text-slate-600">作業</p>
+        <div id="edit-syl-hw-tags" class="flex flex-wrap gap-1.5"></div>
+        <div id="edit-syl-hw-inputs" class="space-y-1.5"></div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">備註</label>
+        <input type="text" id="edit-syl-note" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="closeEditSylModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">取消</button>
+        <button type="button" onclick="saveEditedSyllabus()" class="px-4 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl">儲存課綱</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 輕量提示 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+    <div class="bg-slate-800 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 whitespace-nowrap">
+      <span id="toast-icon">✅</span>
+      <span id="toast-text">已完成</span>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 常數與固定教材作業定義
+    // =========================================================================
+    const STORAGE_KEY = 'makeup_tracker_v3';
+    const MATERIALS = [
+      { key: 'SB', label: 'SB' },
+      { key: 'Reader', label: 'Reader' },
+      { key: 'Phonics', label: 'Phonics' },
+      { key: 'WE', label: 'WE (World explores)' },
+      { key: 'Experiment', label: 'Experiment' }
+    ];
+    const HOMEWORK = [
+      { key: 'SSB', label: 'SSB' },
+      { key: 'WB', label: 'WB' },
+      { key: 'SB Writing worksheet', label: 'SB Writing worksheet' }
+    ];
+    const MATERIAL_KEYS = MATERIALS.map(m => m.key);
+    const HOMEWORK_KEYS = HOMEWORK.map(h => h.key);
+    const ALL_ITEM_KEYS = [...MATERIAL_KEYS, ...HOMEWORK_KEYS];
+
+    function isMaterialKey(key) {
+      return MATERIAL_KEYS.includes(key);
+    }
+
+    function getRelativeDate(offsetDays) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function generateId(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    // =========================================================================
+    // 2. 預設範例資料（動態日期相對今天）
+    // =========================================================================
+    function createDefaultData() {
+      const today = getRelativeDate(0);
+      const tomorrow = getRelativeDate(1);
+      const dayAfterTomorrow = getRelativeDate(2);
+      const twoDaysAgo = getRelativeDate(-2);
+
+      return {
+        levels: ['TEPI01', 'TEPI02'],
+        classes: [
+          {
+            id: 'cls_casper',
+            name: 'Casper班',
+            level: 'TEPI01',
+            students: [
+              { id: 'stu_c1', name: 'Amy 陳艾米' },
+              { id: 'stu_c2', name: 'Ben 林本恩' },
+              { id: 'stu_c3', name: 'Chloe 張語桐' },
+              { id: 'stu_c4', name: 'Daniel 李承澤' }
+            ]
+          },
+          {
+            id: 'cls_bella',
+            name: 'Bella班',
+            level: 'TEPI01',
+            students: [
+              { id: 'stu_b1', name: 'Ella 吳依拉' },
+              { id: 'stu_b2', name: 'Felix 蔡宇軒' },
+              { id: 'stu_b3', name: 'Grace 劉品妍' }
+            ]
+          },
+          {
+            id: 'cls_vivi',
+            name: 'Vivi班',
+            level: 'TEPI02',
+            students: [
+              { id: 'stu_v1', name: 'Henry 黃彥博' },
+              { id: 'stu_v2', name: 'Ivy 許巧恩' },
+              { id: 'stu_v3', name: 'Jason 謝承恩' }
+            ]
+          },
+          {
+            id: 'cls_mia',
+            name: 'Mia班',
+            level: '',
+            students: [
+              { id: 'stu_m1', name: 'Kevin 周楷文' },
+              { id: 'stu_m2', name: 'Lily 王俐雯' }
+            ]
+          },
+          {
+            id: 'cls_rs2026',
+            name: 'RS2026班',
+            level: '',
+            students: [
+              { id: 'stu_r1', name: 'Mia 鄭雅雯' },
+              { id: 'stu_r2', name: 'Noah 詹子豪' }
+            ]
+          }
+        ],
+        syllabi: [
+          // TEPI01：3 筆範例（日期、純課次、日期+課次）
+          {
+            id: 'syl_t1_1',
+            level: 'TEPI01',
+            lesson: 'Lesson 1',
+            date: tomorrow,
+            items: [
+              { key: 'SB', unit: 'U5', page: 'P.42-45' },
+              { key: 'Reader', unit: 'Snowy Day', page: 'P.2-5' },
+              { key: 'SSB', unit: 'U5', page: 'P.20-21' },
+              { key: 'WB', unit: 'U5', page: 'P.30-31' }
+            ],
+            note: '發下寒假閱讀單，下堂課考 U5 單字'
+          },
+          {
+            id: 'syl_t1_2',
+            level: 'TEPI01',
+            lesson: 'Lesson 2',
+            date: '',
+            items: [
+              { key: 'Phonics', unit: 'Long Vowel a_e', page: 'P.18-19' },
+              { key: 'WE', unit: 'Amazing Animals', page: 'P.12-13' },
+              { key: 'SB Writing worksheet', unit: 'U5 句型練習', page: '1張' }
+            ],
+            note: '純課次範例：可於批次請假下拉手動選取'
+          },
+          {
+            id: 'syl_t1_3',
+            level: 'TEPI01',
+            lesson: 'Lesson 3',
+            date: dayAfterTomorrow,
+            items: [
+              { key: 'Experiment', unit: '火山噴發小蘇打實驗', page: '' },
+              { key: 'SB', unit: 'U6', page: 'P.46-49' },
+              { key: 'WB', unit: 'U6', page: 'P.32-33' }
+            ],
+            note: 'Casper班與 Bella班共用此課綱'
+          },
+          // TEPI02：2 筆範例
+          {
+            id: 'syl_t2_1',
+            level: 'TEPI02',
+            lesson: 'Day 1',
+            date: dayAfterTomorrow,
+            items: [
+              { key: 'SB', unit: 'U3', page: 'P.24-27' },
+              { key: 'Phonics', unit: 'Consonant Blends', page: 'P.14-15' },
+              { key: 'SSB', unit: 'U3', page: 'P.12-13' }
+            ],
+            note: ''
+          },
+          {
+            id: 'syl_t2_2',
+            level: 'TEPI02',
+            lesson: 'Day 2',
+            date: '',
+            items: [
+              { key: 'Reader', unit: 'The Little Fox', page: 'P.10-14' },
+              { key: 'WE', unit: 'World Food', page: 'P.16-17' },
+              { key: 'WB', unit: 'U3 Review', page: 'P.18' }
+            ],
+            note: '純課次範例'
+          }
+        ],
+        records: [
+          {
+            id: 'rec_1',
+            studentId: 'stu_c1',
+            studentName: 'Amy 陳艾米',
+            classId: 'cls_casper',
+            className: 'Casper班',
+            level: 'TEPI01',
+            date: twoDaysAgo,
+            lesson: 'Lesson 0',
+            status: 'scheduled',
+            scheduledAt: '本週五 16:30',
+            items: [
+              { key: 'SB', unit: 'U4 Review', page: 'P.38-41', done: true },
+              { key: 'Reader', unit: 'Forest Friends', page: 'P.1-4', done: false },
+              { key: 'SSB', unit: 'U4', page: 'P.18-19', done: false }
+            ],
+            note: '完成 U4 口說測驗',
+            createdAt: Date.now() - 300000
+          },
+          {
+            id: 'rec_2',
+            studentId: 'stu_c1',
+            studentName: 'Amy 陳艾米',
+            classId: 'cls_casper',
+            className: 'Casper班',
+            level: 'TEPI01',
+            date: today,
+            lesson: 'Lesson 1',
+            status: 'pending',
+            scheduledAt: '',
+            items: [
+              { key: 'SB', unit: 'U5', page: 'P.42-45', done: false },
+              { key: 'Phonics', unit: 'Long a_e', page: 'P.18-19', done: false },
+              { key: 'WB', unit: 'U5', page: 'P.30-31', done: false }
+            ],
+            note: 'Casper班今日已登記進度（可在批次請假測試補勾選其他學生）',
+            createdAt: Date.now() - 100000
+          },
+          {
+            id: 'rec_3',
+            studentId: 'stu_c2',
+            studentName: 'Ben 林本恩',
+            classId: 'cls_casper',
+            className: 'Casper班',
+            level: 'TEPI01',
+            date: today,
+            lesson: 'Lesson 1',
+            status: 'pending',
+            scheduledAt: '',
+            items: [
+              { key: 'SB', unit: 'U5', page: 'P.42-45', done: false },
+              { key: 'Phonics', unit: 'Long a_e', page: 'P.18-19', done: false },
+              { key: 'WB', unit: 'U5', page: 'P.30-31', done: false }
+            ],
+            note: 'Casper班今日已登記進度（可在批次請假測試補勾選其他學生）',
+            createdAt: Date.now() - 95000
+          },
+          {
+            id: 'rec_4',
+            studentId: 'stu_v1',
+            studentName: 'Henry 黃彥博',
+            classId: 'cls_vivi',
+            className: 'Vivi班',
+            level: 'TEPI02',
+            date: twoDaysAgo,
+            lesson: 'Day 0',
+            status: 'done',
+            scheduledAt: '昨日 17:00',
+            items: [
+              { key: 'SB', unit: 'U2', page: 'P.20-23', done: true },
+              { key: 'WB', unit: 'U2', page: 'P.14-15', done: true }
+            ],
+            note: '已全部補完',
+            createdAt: Date.now() - 250000
+          }
+        ]
+      };
+    }
+
+    // 自動補齊遷移舊版資料（缺少 level 或 lesson 時不會出錯）
+    function migrateData(raw) {
+      if (!raw || typeof raw !== 'object') return createDefaultData();
+      const data = {
+        levels: Array.isArray(raw.levels) ? raw.levels.filter(Boolean) : [],
+        classes: Array.isArray(raw.classes) ? raw.classes : [],
+        syllabi: Array.isArray(raw.syllabi) ? raw.syllabi : [],
+        records: Array.isArray(raw.records) ? raw.records : []
+      };
+
+      // 若舊版 classes 內有未收錄於 levels 的級數，補入 levels
+      data.classes = data.classes.map(c => ({
+        id: c.id || generateId('cls'),
+        name: c.name || '未命名班級',
+        level: c.level || '',
+        students: Array.isArray(c.students) ? c.students.map(s => ({
+          id: s.id || generateId('stu'),
+          name: s.name || ''
+        })) : []
+      }));
+
+      data.classes.forEach(c => {
+        if (c.level && !data.levels.includes(c.level)) data.levels.push(c.level);
+      });
+
+      data.syllabi = data.syllabi.map(s => ({
+        id: s.id || generateId('syl'),
+        level: s.level || '',
+        lesson: s.lesson || '',
+        date: s.date || '',
+        items: Array.isArray(s.items) ? s.items.map(i => ({
+          key: i.key || i.name || 'SB',
+          unit: i.unit || '',
+          page: i.page || i.pages || ''
+        })) : [],
+        note: s.note || ''
+      }));
+
+      data.records = data.records.map(r => {
+        const cls = data.classes.find(c => c.id === r.classId);
+        const stu = cls ? cls.students.find(s => s.id === r.studentId) : null;
+        return {
+          id: r.id || generateId('rec'),
+          studentId: r.studentId || '',
+          studentName: r.studentName || (stu ? stu.name : '學生'),
+          classId: r.classId || '',
+          className: r.className || (cls ? cls.name : '班級'),
+          level: r.level !== undefined ? r.level : (cls ? cls.level : ''),
+          date: r.date || getRelativeDate(0),
+          lesson: r.lesson || '',
+          status: r.status === 'completed' ? 'done' : (['pending', 'scheduled', 'done'].includes(r.status) ? r.status : 'pending'),
+          scheduledAt: r.scheduledAt || r.makeupTime || '',
+          items: Array.isArray(r.items) ? r.items.map(i => ({
+            key: i.key || i.name || 'SB',
+            unit: i.unit || '',
+            page: i.page || i.pages || '',
+            done: Boolean(i.done)
+          })) : [],
+          note: r.note || '',
+          createdAt: r.createdAt || Date.now()
+        };
+      });
+
+      return data;
+    }
+
+    // =========================================================================
+    // 3. 應用程式狀態
+    // =========================================================================
+    let appData = loadData();
+    let currentTab = 'tracking';
+    let filterClassId = 'all';
+    let filterStatus = 'unfinished'; // 'unfinished' | 'all' | 'done'
+    let expandedStudents = new Set(['stu_c1']);
+
+    // 批次請假狀態
+    let entryState = {
+      items: {}, // key -> { unit, page }
+      selectedStudentIds: new Set(),
+      pendingSyncDate: ''
+    };
+
+    // 級數課綱庫狀態
+    let activeSyllabusLevel = appData.levels[0] || '';
+    let syllabusImportTab = 'pdf';
+    let syllabusSortMode = 'date'; // 'date' | 'lesson'
+    let manualSylItems = {};
+    let parsedSyllabusPreview = [];
+    let editingSylId = null;
+    let editSylItems = {};
+
+    // 編輯補課紀錄狀態
+    let editingRecordId = null;
+    let editRecItems = {};
+
+    // Excel 匯入狀態
+    let pasteMode = 'multi-col';
+    let pendingExcelImport = null;
+
+    // 通用 Prompt Modal 回呼
+    let promptCallback = null;
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          return migrateData(JSON.parse(raw));
+        }
+      } catch (e) {
+        console.error('讀取本機資料失敗', e);
+      }
+      const def = createDefaultData();
+      // Pass skipUI = true during initialization so saveData won't touch appData or toastTimer before they are initialized
+      saveData(def, true);
+      return def;
+    }
+
+    function saveData(data = appData, skipUI = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {
+        if (!skipUI) {
+          showToast('儲存失敗，請確認瀏覽器空間', '⚠️');
+        } else {
+          console.error('初始化儲存資料失敗', e);
+        }
+      }
+      if (!skipUI) {
+        updateHeaderLiveStats(data);
+      }
+    }
+
+    // =========================================================================
+    // 4. 共用工具函式
+    // =========================================================================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatDateShort(dateStr) {
+      if (!dateStr) return '純課次';
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+      return `${Number(parts[1])}/${Number(parts[2])} (${weekdays[d.getDay()]})`;
+    }
+
+    function getClassById(id) {
+      return appData.classes.find(c => c.id === id);
+    }
+
+    function getClassesByLevel(level) {
+      return appData.classes.filter(c => c.level === level);
+    }
+
+    function copyToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製 LINE 家長通知文字！', '📋');
+      } catch (e) {
+        showToast('複製失敗，請手動選取', '⚠️');
+      }
+      document.body.removeChild(ta);
+    }
+
+    let toastTimer = null;
+    function showToast(msg, icon = '✅') {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    function openConfirmModal(title, message, onConfirm, confirmText = '確定', btnClass = 'bg-rose-600 hover:bg-rose-700', extraHtml = '') {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-message').textContent = message;
+      const extraEl = document.getElementById('confirm-modal-extra');
+      if (extraHtml) {
+        extraEl.innerHTML = extraHtml;
+        extraEl.classList.remove('hidden');
+      } else {
+        extraEl.innerHTML = '';
+        extraEl.classList.add('hidden');
+      }
+      const btn = document.getElementById('confirm-modal-btn');
+      btn.textContent = confirmText;
+      btn.className = `px-4 py-2 text-sm font-semibold text-white rounded-xl ${btnClass}`;
+      btn.onclick = () => {
+        onConfirm();
+        closeConfirmModal();
+      };
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openPromptModal(title, desc, defaultValue, onSubmit) {
+      document.getElementById('prompt-modal-title').textContent = title;
+      document.getElementById('prompt-modal-desc').textContent = desc || '';
+      const input = document.getElementById('prompt-modal-input');
+      input.value = defaultValue || '';
+      promptCallback = onSubmit;
+      const modal = document.getElementById('prompt-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closePromptModal() {
+      promptCallback = null;
+      const modal = document.getElementById('prompt-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function submitPromptModal() {
+      const val = document.getElementById('prompt-modal-input').value.trim();
+      if (!val) {
+        showToast('請輸入有效名稱', '⚠️');
+        return;
+      }
+      const cb = promptCallback;
+      closePromptModal();
+      if (cb) cb(val);
+    }
+
+    function updateHeaderLiveStats(data = appData) {
+      if (!data || !Array.isArray(data.records)) return;
+      const headerEl = document.getElementById('header-live-stats');
+      if (!headerEl) return;
+
+      const unfinishedStudents = new Set(
+        data.records.filter(r => r.status !== 'done').map(r => `${r.classId}_${r.studentId}`)
+      ).size;
+      const pendingCount = data.records.filter(r => r.status === 'pending').length;
+      const scheduledCount = data.records.filter(r => r.status === 'scheduled').length;
+
+      headerEl.innerHTML = `
+        <span class="px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700">待補學生 <b class="text-slate-900">${unfinishedStudents}</b></span>
+        <span class="px-2.5 py-1 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">待約 <b class="text-rose-800">${pendingCount}</b> 堂</span>
+        <span class="px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-700">已約 <b class="text-amber-800">${scheduledCount}</b> 堂</span>
+      `;
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['tracking', 'entry', 'syllabus', 'settings'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          view.classList.remove('hidden');
+          btn.classList.add('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
+          btn.classList.remove('text-slate-600', 'hover:text-slate-800');
+        } else {
+          view.classList.add('hidden');
+          btn.classList.remove('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
+          btn.classList.add('text-slate-600', 'hover:text-slate-800');
+        }
+      });
+
+      if (tab === 'tracking') renderTrackingView();
+      if (tab === 'entry') initEntryView();
+      if (tab === 'syllabus') renderSyllabusView();
+      if (tab === 'settings') renderSettingsView();
+    }
+
+    // =========================================================================
+    // 5. 分頁 1：補課追蹤（依學生歸類）
+    // =========================================================================
+    function setFilterClass(cid) {
+      filterClassId = cid;
+      renderTrackingView();
+    }
+
+    function setFilterStatus(st) {
+      filterStatus = st;
+      renderTrackingView();
+    }
+
+    function renderTrackingView() {
+      if (filterClassId !== 'all' && !appData.classes.some(c => c.id === filterClassId)) {
+        filterClassId = 'all';
+      }
+
+      // 班級篩選膠囊
+      const pillsEl = document.getElementById('filter-class-pills');
+      pillsEl.innerHTML = `
+        <button type="button" onclick="setFilterClass('all')" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-xl border transition-all ${filterClassId === 'all' ? 'bg-brand-600 text-white border-brand-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:border-brand-300'}">全部班級</button>
+        ${appData.classes.map(c => {
+          const active = filterClassId === c.id;
+          return `
+            <button type="button" onclick="setFilterClass('${c.id}')" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-xl border transition-all flex items-center gap-1.5 ${active ? 'bg-brand-600 text-white border-brand-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:border-brand-300'}">
+              <span>${escapeHtml(c.name)}</span>
+              ${c.level ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md font-semibold ${active ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-700'}">${escapeHtml(c.level)}</span>` : ''}
+            </button>
+          `;
+        }).join('')}
+      `;
+
+      // 級數篩選下拉
+      const lvlSelect = document.getElementById('filter-level');
+      const prevLvl = lvlSelect.value;
+      lvlSelect.innerHTML = `
+        <option value="all">全部級數</option>
+        <option value="__none__">未綁定級數</option>
+        ${appData.levels.map(l => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join('')}
+      `;
+      if ([...lvlSelect.options].some(o => o.value === prevLvl)) lvlSelect.value = prevLvl;
+      const selectedLevel = lvlSelect.value;
+
+      // 狀態按鈕樣式
+      ['unfinished', 'all', 'done'].forEach(st => {
+        const btn = document.getElementById(`filter-status-${st}`);
+        if (st === filterStatus) {
+          btn.classList.add('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
+          btn.classList.remove('text-slate-600');
+        } else {
+          btn.classList.remove('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
+          btn.classList.add('text-slate-600');
+        }
+      });
+
+      const q = (document.getElementById('filter-search').value || '').trim().toLowerCase();
+
+      const filtered = appData.records.filter(r => {
+        const cls = getClassById(r.classId);
+        const effLevel = cls ? cls.level : (r.level || '');
+        if (filterClassId !== 'all' && r.classId !== filterClassId) return false;
+        if (selectedLevel === '__none__' && effLevel !== '') return false;
+        if (selectedLevel !== 'all' && selectedLevel !== '__none__' && effLevel !== selectedLevel) return false;
+        if (filterStatus === 'unfinished' && r.status === 'done') return false;
+        if (filterStatus === 'done' && r.status !== 'done') return false;
+        if (q) {
+          const hay = `${r.studentName} ${r.className} ${r.lesson} ${r.note} ${r.date}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      // 依學生歸類
+      const map = new Map();
+      filtered.forEach(r => {
+        const key = `${r.classId}_${r.studentId}`;
+        if (!map.has(key)) {
+          const cls = getClassById(r.classId);
+          map.set(key, {
+            key,
+            classId: r.classId,
+            studentId: r.studentId,
+            className: cls ? cls.name : r.className,
+            level: cls ? cls.level : r.level,
+            studentName: r.studentName,
+            records: []
+          });
+        }
+        map.get(key).records.push(r);
+      });
+
+      const groups = Array.from(map.values());
+      groups.forEach(g => g.records.sort((a, b) => a.date.localeCompare(b.date)));
+
+      const container = document.getElementById('student-cards-container');
+      if (groups.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+            <div class="text-3xl mb-2">🎉</div>
+            <p class="text-slate-700 font-semibold">目前沒有符合條件的補課紀錄</p>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">可調整篩選條件，或前往「批次請假」新增紀錄。</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = groups.map(g => {
+        const isOpen = expandedStudents.has(g.studentId);
+        const pendingCnt = g.records.filter(r => r.status === 'pending').length;
+        const schedCnt = g.records.filter(r => r.status === 'scheduled').length;
+        const doneCnt = g.records.filter(r => r.status === 'done').length;
+        const unfinishedCnt = pendingCnt + schedCnt;
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <!-- 摺疊列 -->
+            <div onclick="toggleStudentCard('${g.studentId}')" class="p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/80 transition-colors select-none">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-brand-50 text-brand-700 font-bold flex items-center justify-center text-sm shrink-0">
+                  ${escapeHtml(g.studentName.slice(0, 2))}
+                </div>
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-base font-bold text-slate-800">${escapeHtml(g.studentName)}</h3>
+                    <span class="px-2 py-0.5 text-xs font-medium rounded-md bg-slate-100 text-slate-600">${escapeHtml(g.className)}${g.level ? ' · ' + escapeHtml(g.level) : ''}</span>
+                    ${unfinishedCnt > 0
+                      ? `<span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-rose-50 text-rose-600 border border-rose-200">待補 ${unfinishedCnt} 堂</span>`
+                      : `<span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">已全數完成</span>`
+                    }
+                  </div>
+                  <div class="flex items-center gap-2.5 text-xs text-slate-500 mt-1">
+                    ${pendingCnt ? `<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>待約 ${pendingCnt}</span>` : ''}
+                    ${schedCnt ? `<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>已約 ${schedCnt}</span>` : ''}
+                    ${doneCnt ? `<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>已完成 ${doneCnt}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 ml-auto">
+                ${unfinishedCnt > 0 ? `
+                  <button type="button" onclick="event.stopPropagation(); copyAllPendingForStudent('${g.classId}', '${g.studentId}')" class="px-3 py-1.5 text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-xl transition-colors flex items-center gap-1">
+                    <span>📋</span> 複製全部待補
+                  </button>
+                ` : ''}
+                <svg class="w-5 h-5 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- 展開的各堂明細 -->
+            ${isOpen ? `
+              <div class="border-t border-slate-100 bg-slate-50/70 p-4 sm:p-5 space-y-3.5">
+                ${g.records.map(rec => renderRecordCard(rec)).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRecordCard(rec) {
+      const matItems = rec.items.filter(i => isMaterialKey(i.key));
+      const hwItems = rec.items.filter(i => !isMaterialKey(i.key));
+      const doneCnt = rec.items.filter(i => i.done).length;
+      const totalCnt = rec.items.length;
+
+      return `
+        <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-3.5 shadow-2xs">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs sm:text-sm font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg">📅 ${formatDateShort(rec.date)}</span>
+              ${rec.lesson ? `<span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(rec.lesson)}</span>` : ''}
+              <span class="text-xs font-medium text-slate-400">完成 ${doneCnt}/${totalCnt}</span>
+            </div>
+
+            <!-- 三段式狀態切換 -->
+            <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-medium self-start sm:self-auto">
+              <button type="button" onclick="updateRecordStatus('${rec.id}', 'pending')" class="px-2.5 py-1 rounded-lg transition-all ${rec.status === 'pending' ? 'bg-white text-rose-600 shadow-xs font-semibold' : 'text-slate-500 hover:text-slate-700'}">待約補課</button>
+              <button type="button" onclick="updateRecordStatus('${rec.id}', 'scheduled')" class="px-2.5 py-1 rounded-lg transition-all ${rec.status === 'scheduled' ? 'bg-white text-amber-600 shadow-xs font-semibold' : 'text-slate-500 hover:text-slate-700'}">已約補課</button>
+              <button type="button" onclick="updateRecordStatus('${rec.id}', 'done')" class="px-2.5 py-1 rounded-lg transition-all ${rec.status === 'done' ? 'bg-white text-emerald-600 shadow-xs font-semibold' : 'text-slate-500 hover:text-slate-700'}">已完成</button>
+            </div>
+          </div>
+
+          ${rec.status === 'scheduled' ? `
+            <div class="flex items-center gap-2 bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2">
+              <span class="text-xs font-semibold text-amber-800 shrink-0">⏰ 預約補課時間：</span>
+              <input type="text" value="${escapeHtml(rec.scheduledAt || '')}" onchange="updateRecordScheduledAt('${rec.id}', this.value)" placeholder="如 1/25 (日) 14:00" class="flex-1 bg-white border border-amber-200 rounded-lg px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400" />
+            </div>
+          ` : ''}
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <p class="text-xs font-semibold text-slate-500 mb-1.5">📚 教材進度</p>
+              ${matItems.length ? `<div class="space-y-1.5">${matItems.map((it, idx) => renderRecordItemCheck(rec.id, rec.items.indexOf(it), it)).join('')}</div>` : `<p class="text-xs text-slate-400 italic">無登記教材</p>`}
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-slate-500 mb-1.5">📝 需補作業</p>
+              ${hwItems.length ? `<div class="space-y-1.5">${hwItems.map((it, idx) => renderRecordItemCheck(rec.id, rec.items.indexOf(it), it)).join('')}</div>` : `<p class="text-xs text-slate-400 italic">無登記作業</p>`}
+            </div>
+          </div>
+
+          ${rec.note ? `<div class="bg-slate-50 rounded-lg px-3 py-2 text-xs text-slate-600 border border-slate-100"><b class="text-slate-700">備註：</b>${escapeHtml(rec.note)}</div>` : ''}
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="copySingleRecord('${rec.id}')" class="text-xs font-semibold text-brand-600 hover:bg-brand-50 px-2.5 py-1.5 rounded-lg transition-colors">📋 複製單堂</button>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="openEditRecordModal('${rec.id}')" class="text-xs font-medium text-slate-600 hover:text-brand-600 hover:bg-brand-50 px-2.5 py-1.5 rounded-lg">編輯</button>
+              <button type="button" onclick="confirmDeleteRecord('${rec.id}')" class="text-xs font-medium text-slate-400 hover:text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg">刪除</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRecordItemCheck(recordId, itemIndex, item) {
+      const detail = [item.unit, item.page].filter(Boolean).join(' · ');
+      const isMat = isMaterialKey(item.key);
+      return `
+        <label class="flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer transition-colors ${item.done ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50/60 border-slate-200/80 hover:bg-slate-50'}">
+          <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleRecordItem('${recordId}', ${itemIndex})" class="mt-0.5 w-4 h-4 rounded" />
+          <div class="flex-1 min-w-0">
+            <span class="text-xs font-bold px-1.5 py-0.5 rounded ${isMat ? 'bg-indigo-50 text-indigo-700' : 'bg-emerald-50 text-emerald-700'} ${item.done ? 'opacity-50 line-through' : ''}">${escapeHtml(item.key)}</span>
+            ${detail ? `<span class="text-xs ml-1.5 ${item.done ? 'line-through text-slate-400' : 'text-slate-700 font-medium'}">${escapeHtml(detail)}</span>` : ''}
+          </div>
+        </label>
+      `;
+    }
+
+    function toggleStudentCard(studentId) {
+      if (expandedStudents.has(studentId)) expandedStudents.delete(studentId);
+      else expandedStudents.add(studentId);
+      renderTrackingView();
+    }
+
+    function updateRecordStatus(recordId, status) {
+      const rec = appData.records.find(r => r.id === recordId);
+      if (!rec) return;
+      rec.status = status;
+      saveData();
+      renderTrackingView();
+    }
+
+    function updateRecordScheduledAt(recordId, val) {
+      const rec = appData.records.find(r => r.id === recordId);
+      if (!rec) return;
+      rec.scheduledAt = val.trim();
+      saveData();
+      showToast('已更新預約補課時間', '⏰');
+    }
+
+    function toggleRecordItem(recordId, idx) {
+      const rec = appData.records.find(r => r.id === recordId);
+      if (!rec || !rec.items[idx]) return;
+      rec.items[idx].done = !rec.items[idx].done;
+
+      if (rec.items.length > 0) {
+        const allDone = rec.items.every(i => i.done);
+        if (allDone && rec.status !== 'done') {
+          rec.status = 'done';
+          showToast('已全數完成，自動標記為「已完成」！', '🎉');
+        } else if (!allDone && rec.status === 'done') {
+          rec.status = rec.scheduledAt ? 'scheduled' : 'pending';
+        }
+      }
+      saveData();
+      renderTrackingView();
+    }
+
+    function confirmDeleteRecord(recordId) {
+      openConfirmModal('刪除補課紀錄', '確定要刪除這筆缺課紀錄嗎？刪除後無法復原。', () => {
+        appData.records = appData.records.filter(r => r.id !== recordId);
+        saveData();
+        renderTrackingView();
+        showToast('已刪除該筆紀錄', '🗑️');
+      });
+    }
+
+    // 編輯單堂補課紀錄 Modal
+    function openEditRecordModal(recordId) {
+      const rec = appData.records.find(r => r.id === recordId);
+      if (!rec) return;
+      editingRecordId = recordId;
+      document.getElementById('edit-rec-date').value = rec.date || '';
+      document.getElementById('edit-rec-lesson').value = rec.lesson || '';
+      document.getElementById('edit-rec-note').value = rec.note || '';
+      editRecItems = {};
+      rec.items.forEach(i => {
+        editRecItems[i.key] = { unit: i.unit || '', page: i.page || '', done: Boolean(i.done) };
+      });
+      renderEditRecordItemsUI();
+      const modal = document.getElementById('edit-record-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditRecordModal() {
+      editingRecordId = null;
+      const modal = document.getElementById('edit-record-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function toggleEditRecItem(key) {
+      if (editRecItems[key]) delete editRecItems[key];
+      else editRecItems[key] = { unit: '', page: '', done: false };
+      renderEditRecordItemsUI();
+    }
+
+    function renderEditRecordItemsUI() {
+      document.getElementById('edit-rec-mat-tags').innerHTML = MATERIAL_KEYS.map(k => {
+        const active = Boolean(editRecItems[k]);
+        return `<button type="button" onclick="toggleEditRecItem('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : '+ '}${k}</button>`;
+      }).join('');
+      document.getElementById('edit-rec-mat-inputs').innerHTML = MATERIAL_KEYS.filter(k => editRecItems[k]).map(k => `
+        <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-center">
+          <span class="text-xs font-bold text-brand-700 sm:w-24 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(editRecItems[k].unit)}" oninput="editRecItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+          <input type="text" value="${escapeHtml(editRecItems[k].page)}" oninput="editRecItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+        </div>
+      `).join('');
+
+      document.getElementById('edit-rec-hw-tags').innerHTML = HOMEWORK_KEYS.map(k => {
+        const active = Boolean(editRecItems[k]);
+        return `<button type="button" onclick="toggleEditRecItem('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : '+ '}${k}</button>`;
+      }).join('');
+      document.getElementById('edit-rec-hw-inputs').innerHTML = HOMEWORK_KEYS.filter(k => editRecItems[k]).map(k => `
+        <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-center">
+          <span class="text-xs font-bold text-emerald-700 sm:w-36 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(editRecItems[k].unit)}" oninput="editRecItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+          <input type="text" value="${escapeHtml(editRecItems[k].page)}" oninput="editRecItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+        </div>
+      `).join('');
+    }
+
+    function saveEditedRecord() {
+      const rec = appData.records.find(r => r.id === editingRecordId);
+      if (!rec) return;
+      rec.date = document.getElementById('edit-rec-date').value || rec.date;
+      rec.lesson = document.getElementById('edit-rec-lesson').value.trim();
+      rec.note = document.getElementById('edit-rec-note').value.trim();
+      rec.items = ALL_ITEM_KEYS.filter(k => editRecItems[k]).map(k => ({
+        key: k,
+        unit: (editRecItems[k].unit || '').trim(),
+        page: (editRecItems[k].page || '').trim(),
+        done: Boolean(editRecItems[k].done)
+      }));
+      saveData();
+      closeEditRecordModal();
+      renderTrackingView();
+      showToast('已更新補課紀錄', '✅');
+    }
+
+    // LINE 複製文字格式化
+    function formatRecordBlock(rec) {
+      const mats = rec.items.filter(i => isMaterialKey(i.key));
+      const hws = rec.items.filter(i => !isMaterialKey(i.key));
+      const lines = [];
+      if (mats.length) {
+        lines.push('📚 缺課教材：');
+        mats.forEach(m => {
+          const d = [m.unit, m.page].filter(Boolean).join(' ');
+          lines.push(`  • ${m.key}${d ? '：' + d : ''}${m.done ? ' (已補完)' : ''}`);
+        });
+      }
+      if (hws.length) {
+        lines.push('📝 需補作業：');
+        hws.forEach(h => {
+          const d = [h.unit, h.page].filter(Boolean).join(' ');
+          lines.push(`  • ${h.key}${d ? '：' + d : ''}${h.done ? ' (已完成)' : ''}`);
+        });
+      }
+      if (rec.note) lines.push(`📌 備註：${rec.note}`);
+      if (rec.status === 'scheduled' && rec.scheduledAt) lines.push(`⏰ 已約補課時間：${rec.scheduledAt}`);
+      return lines.join('\n');
+    }
+
+    function copySingleRecord(recordId) {
+      const rec = appData.records.find(r => r.id === recordId);
+      if (!rec) return;
+      const lessonTag = rec.lesson ? ` [${rec.lesson}]` : '';
+      const msg = [
+        `${rec.studentName} 家長您好，`,
+        `提供 ${formatDateShort(rec.date)}${lessonTag}（${rec.className}）的請假進度與作業：`,
+        '',
+        formatRecordBlock(rec),
+        '',
+        rec.status === 'scheduled' && rec.scheduledAt ? '再麻煩留意補課時間，謝謝配合！' : '再麻煩與老師確認方便補課的時間，謝謝您！'
+      ].join('\n');
+      copyToClipboard(msg);
+    }
+
+    function copyAllPendingForStudent(classId, studentId) {
+      const recs = appData.records
+        .filter(r => r.classId === classId && r.studentId === studentId && r.status !== 'done')
+        .sort((a, b) => a.date.localeCompare(b.date));
+      if (!recs.length) return;
+      const sample = recs[0];
+      const blocks = recs.map((r, i) => `【第 ${i + 1} 堂｜${formatDateShort(r.date)}${r.lesson ? ' ' + r.lesson : ''}】\n${formatRecordBlock(r)}`);
+      const msg = [
+        `${sample.studentName} 家長您好，`,
+        `以下為 ${sample.studentName}（${sample.className}）目前尚未完成的 ${recs.length} 堂請假進度與作業彙整：`,
+        '',
+        blocks.join('\n\n'),
+        '',
+        '再麻煩與老師確認補課時間，謝謝您的配合！'
+      ].join('\n');
+      copyToClipboard(msg);
+    }
+
+    // =========================================================================
+    // 6. 分頁 2：批次請假（日期自動帶入 + 手動選課次）
+    // =========================================================================
+    function initEntryView() {
+      const sel = document.getElementById('entry-class');
+      const prev = sel.value;
+      sel.innerHTML = appData.classes.map(c =>
+        `<option value="${c.id}">${escapeHtml(c.name)}（${c.level ? escapeHtml(c.level) : '未綁定級數'}）</option>`
+      ).join('');
+      if (prev && appData.classes.some(c => c.id === prev)) sel.value = prev;
+
+      const dateInput = document.getElementById('entry-date');
+      if (!dateInput.value) dateInput.value = getRelativeDate(0);
+
+      onEntryClassOrDateChange();
+    }
+
+    function onEntryClassOrDateChange() {
+      const classId = document.getElementById('entry-class').value;
+      const date = document.getElementById('entry-date').value;
+      const cls = getClassById(classId);
+
+      // 顯示級數徽章或快速綁定提示
+      const badgeEl = document.getElementById('entry-level-badge');
+      if (cls && cls.level) {
+        badgeEl.innerHTML = `<span class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs sm:text-sm font-bold">級數：${escapeHtml(cls.level)}</span>`;
+      } else {
+        badgeEl.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-xs font-medium">未綁定級數</span>
+            <button type="button" onclick="switchTab('settings')" class="text-xs font-semibold text-brand-600 hover:underline">前往綁定 →</button>
+          </div>
+        `;
+      }
+
+      // 重置進度與學生勾選
+      entryState.items = {};
+      entryState.selectedStudentIds = new Set();
+      entryState.pendingSyncDate = '';
+      document.getElementById('entry-lesson').value = '';
+      document.getElementById('entry-note').value = '';
+      document.getElementById('entry-sync-date-wrap').classList.add('hidden');
+
+      const banner = document.getElementById('entry-autofill-banner');
+      const iconEl = document.getElementById('entry-autofill-icon');
+      const titleEl = document.getElementById('entry-autofill-title');
+      const descEl = document.getElementById('entry-autofill-desc');
+      const actionsEl = document.getElementById('entry-autofill-actions');
+      actionsEl.innerHTML = '';
+
+      // 1. 優先：檢查該班級＋日期是否已有已登記紀錄
+      const existingRecs = appData.records.filter(r => r.classId === classId && r.date === date);
+      // 2. 次之：檢查該班綁定級數課綱庫是否有符合日期的條目
+      const levelSyllabi = (cls && cls.level)
+        ? appData.syllabi.filter(s => s.level === cls.level)
+        : [];
+      const dateMatchedSyllabi = levelSyllabi.filter(s => s.date && s.date === date);
+
+      if (existingRecs.length > 0) {
+        const latest = existingRecs[existingRecs.length - 1];
+        applyProgressToEntry(latest.items, latest.lesson, latest.note);
+        banner.className = 'rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border bg-blue-50 border-blue-200 text-blue-900 fade-in';
+        iconEl.textContent = '📌';
+        titleEl.textContent = '已帶入當日已登記進度（可直接補勾選其他請假學生）';
+        descEl.textContent = `該班當日已有 ${existingRecs.length} 筆請假紀錄${latest.lesson ? ' · 課次：' + latest.lesson : ''}`;
+      } else if (dateMatchedSyllabi.length > 0) {
+        const first = dateMatchedSyllabi[0];
+        applyProgressToEntry(first.items, first.lesson, first.note);
+        banner.className = 'rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border bg-emerald-50 border-emerald-200 text-emerald-900 fade-in';
+        iconEl.textContent = '✨';
+        titleEl.textContent = `已從 ${cls.level} 課綱依日期自動帶入進度${first.lesson ? '（' + first.lesson + '）' : ''}`;
+        descEl.textContent = dateMatchedSyllabi.length > 1 ? `此日期共有 ${dateMatchedSyllabi.length} 筆課綱符合，可於右側快捷切換：` : '可直接微調內容並勾選請假學生。';
+
+        if (dateMatchedSyllabi.length > 1) {
+          actionsEl.innerHTML = dateMatchedSyllabi.map(s =>
+            `<button type="button" onclick="applySyllabusById('${s.id}')" class="px-2.5 py-1 bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-semibold rounded-lg">${escapeHtml(s.lesson || s.date)}</button>`
+          ).join('');
+        }
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // 常駐顯示「從 {level} 課綱選擇課次」下拉選單
+      const pickerWrap = document.getElementById('entry-syllabus-picker-wrap');
+      const pickerSelect = document.getElementById('entry-syllabus-select');
+      if (cls && cls.level && levelSyllabi.length > 0) {
+        document.getElementById('entry-syllabus-picker-label').textContent = `📚 從 ${cls.level} 課綱選擇課次`;
+        const sorted = [...levelSyllabi].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+        pickerSelect.innerHTML = `<option value="">-- 請選擇課次以帶入進度 --</option>` + sorted.map(s => {
+          const summary = s.items.map(i => i.key).slice(0, 4).join(' / ');
+          const dateLabel = s.date ? s.date : '純課次';
+          return `<option value="${s.id}">${escapeHtml(s.lesson || '未標課次')} — ${dateLabel}｜${escapeHtml(summary)}</option>`;
+        }).join('');
+        pickerWrap.classList.remove('hidden');
+      } else {
+        pickerWrap.classList.add('hidden');
+      }
+
+      renderEntryTagsAndInputs();
+      renderEntryStudentsGrid();
+    }
+
+    function applyProgressToEntry(itemsArr, lesson, note) {
+      entryState.items = {};
+      (itemsArr || []).forEach(it => {
+        entryState.items[it.key] = { unit: it.unit || '', page: it.page || '' };
+      });
+      document.getElementById('entry-lesson').value = lesson || '';
+      document.getElementById('entry-note').value = note || '';
+    }
+
+    function applySelectedSyllabusInEntry() {
+      const sylId = document.getElementById('entry-syllabus-select').value;
+      if (!sylId) return;
+      applySyllabusById(sylId);
+    }
+
+    function applySyllabusById(sylId) {
+      const syl = appData.syllabi.find(s => s.id === sylId);
+      if (!syl) return;
+      applyProgressToEntry(syl.items, syl.lesson, syl.note);
+
+      // 顯示靛藍色訊息條
+      const banner = document.getElementById('entry-autofill-banner');
+      banner.className = 'rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border bg-indigo-50 border-indigo-200 text-indigo-900 fade-in';
+      document.getElementById('entry-autofill-icon').textContent = '📚';
+      document.getElementById('entry-autofill-title').textContent = `已從 ${syl.level} 課綱帶入「${syl.lesson || syl.date}」進度`;
+      document.getElementById('entry-autofill-desc').textContent = '您可以直接微調教材/作業或補勾選請假學生。';
+      document.getElementById('entry-autofill-actions').innerHTML = '';
+
+      // 若所選課綱含有與目前不同的日期，提供「同步請假日期」按鈕（不強制覆蓋）
+      const currentEntryDate = document.getElementById('entry-date').value;
+      const syncWrap = document.getElementById('entry-sync-date-wrap');
+      if (syl.date && syl.date !== currentEntryDate) {
+        entryState.pendingSyncDate = syl.date;
+        document.getElementById('entry-sync-date-text').textContent = `此課綱標註日期為 ${syl.date}：`;
+        document.getElementById('entry-sync-date-btn').textContent = `同步請假日期為 ${syl.date}`;
+        syncWrap.classList.remove('hidden');
+      } else {
+        entryState.pendingSyncDate = '';
+        syncWrap.classList.add('hidden');
+      }
+
+      renderEntryTagsAndInputs();
+      showToast(`已帶入「${syl.lesson || syl.date}」課綱進度`, '📚');
+    }
+
+    function syncEntryDateToSyllabus() {
+      if (!entryState.pendingSyncDate) return;
+      document.getElementById('entry-date').value = entryState.pendingSyncDate;
+      entryState.pendingSyncDate = '';
+      document.getElementById('entry-sync-date-wrap').classList.add('hidden');
+      renderEntryStudentsGrid();
+      showToast('已同步請假日期', '📅');
+    }
+
+    function clearEntryProgress(withToast = false) {
+      entryState.items = {};
+      document.getElementById('entry-lesson').value = '';
+      document.getElementById('entry-note').value = '';
+      document.getElementById('entry-autofill-banner').classList.add('hidden');
+      document.getElementById('entry-sync-date-wrap').classList.add('hidden');
+      const picker = document.getElementById('entry-syllabus-select');
+      if (picker) picker.value = '';
+      renderEntryTagsAndInputs();
+      if (withToast) showToast('已清空目前進度', '🧹');
+    }
+
+    function toggleEntryItem(key) {
+      if (entryState.items[key]) delete entryState.items[key];
+      else entryState.items[key] = { unit: '', page: '' };
+      renderEntryTagsAndInputs();
+    }
+
+    function renderEntryTagsAndInputs() {
+      // 教材按鈕
+      document.getElementById('entry-material-tags').innerHTML = MATERIALS.map(m => {
+        const active = Boolean(entryState.items[m.key]);
+        return `<button type="button" onclick="toggleEntryItem('${m.key}')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${active ? 'bg-brand-600 text-white border-brand-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:border-brand-300'}">${active ? '✓ ' : '+ '}${m.label}</button>`;
+      }).join('');
+
+      document.getElementById('entry-material-inputs').innerHTML = MATERIAL_KEYS.filter(k => entryState.items[k]).map(k => `
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 fade-in">
+          <span class="text-sm font-bold text-brand-700 sm:w-28 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(entryState.items[k].unit)}" oninput="entryState.items['${k}'].unit=this.value" placeholder="單元／主題（選填，如 U3、火山實驗）" class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <input type="text" value="${escapeHtml(entryState.items[k].page)}" oninput="entryState.items['${k}'].page=this.value" placeholder="頁數（選填，如 P.12-15）" class="sm:w-40 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+      `).join('');
+
+      // 作業按鈕
+      document.getElementById('entry-homework-tags').innerHTML = HOMEWORK.map(h => {
+        const active = Boolean(entryState.items[h.key]);
+        return `<button type="button" onclick="toggleEntryItem('${h.key}')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${active ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'}">${active ? '✓ ' : '+ '}${h.label}</button>`;
+      }).join('');
+
+      document.getElementById('entry-homework-inputs').innerHTML = HOMEWORK_KEYS.filter(k => entryState.items[k]).map(k => `
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-emerald-50/40 p-3 rounded-xl border border-emerald-200/70 fade-in">
+          <span class="text-sm font-bold text-emerald-800 sm:w-44 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(entryState.items[k].unit)}" oninput="entryState.items['${k}'].unit=this.value" placeholder="單元／主題（選填）" class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input type="text" value="${escapeHtml(entryState.items[k].page)}" oninput="entryState.items['${k}'].page=this.value" placeholder="頁數／張數（選填）" class="sm:w-40 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+      `).join('');
+    }
+
+    function renderEntryStudentsGrid() {
+      const classId = document.getElementById('entry-class').value;
+      const date = document.getElementById('entry-date').value;
+      const allowDup = document.getElementById('entry-allow-dup-student').checked;
+      const cls = getClassById(classId);
+      const grid = document.getElementById('entry-students-grid');
+
+      if (!cls || cls.students.length === 0) {
+        grid.innerHTML = `<p class="col-span-full text-sm text-slate-400 py-2">此班級尚無學生，請前往「班級與名單」新增或使用 Excel 匯入。</p>`;
+        updateEntrySaveSummary();
+        return;
+      }
+
+      const alreadySet = new Set(
+        appData.records.filter(r => r.classId === classId && r.date === date).map(r => r.studentId)
+      );
+
+      grid.innerHTML = cls.students.map(stu => {
+        const isAlready = alreadySet.has(stu.id);
+        const disabled = isAlready && !allowDup;
+        const selected = entryState.selectedStudentIds.has(stu.id);
+
+        if (disabled) {
+          return `
+            <div class="p-3 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 flex items-center justify-between cursor-not-allowed">
+              <span class="text-sm font-medium truncate">${escapeHtml(stu.name)}</span>
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-500 shrink-0 ml-1">當日已登記</span>
+            </div>
+          `;
+        }
+
+        return `
+          <button type="button" onclick="toggleEntryStudent('${stu.id}')" class="p-3 rounded-xl border text-left transition-all flex items-center justify-between ${selected ? 'bg-brand-50 border-brand-500 text-brand-800 ring-1 ring-brand-500' : 'bg-white border-slate-200 text-slate-700 hover:border-brand-300'}">
+            <span class="text-sm font-semibold truncate">${escapeHtml(stu.name)}</span>
+            <span class="w-5 h-5 rounded-full flex items-center justify-center text-xs shrink-0 ml-1 ${selected ? 'bg-brand-600 text-white' : 'border border-slate-300'}">${selected ? '✓' : ''}</span>
+          </button>
+        `;
+      }).join('');
+
+      updateEntrySaveSummary();
+    }
+
+    function toggleEntryStudent(stuId) {
+      if (entryState.selectedStudentIds.has(stuId)) entryState.selectedStudentIds.delete(stuId);
+      else entryState.selectedStudentIds.add(stuId);
+      renderEntryStudentsGrid();
+    }
+
+    function selectAllEntryStudents(selectAll) {
+      const classId = document.getElementById('entry-class').value;
+      const date = document.getElementById('entry-date').value;
+      const allowDup = document.getElementById('entry-allow-dup-student').checked;
+      const cls = getClassById(classId);
+      if (!cls) return;
+
+      if (!selectAll) {
+        entryState.selectedStudentIds.clear();
+      } else {
+        const alreadySet = new Set(
+          appData.records.filter(r => r.classId === classId && r.date === date).map(r => r.studentId)
+        );
+        cls.students.forEach(s => {
+          if (!alreadySet.has(s.id) || allowDup) entryState.selectedStudentIds.add(s.id);
+        });
+      }
+      renderEntryStudentsGrid();
+    }
+
+    function updateEntrySaveSummary() {
+      const n = entryState.selectedStudentIds.size;
+      document.getElementById('entry-summary-hint').textContent = n > 0
+        ? `將為 ${n} 位學生各自建立獨立的補課清單`
+        : '請至少勾選 1 位請假學生';
+      document.getElementById('entry-save-btn-text').textContent = `儲存並建立 ${n} 筆補課紀錄`;
+    }
+
+    function saveBatchLeave() {
+      const classId = document.getElementById('entry-class').value;
+      const date = document.getElementById('entry-date').value;
+      const lesson = document.getElementById('entry-lesson').value.trim();
+      const note = document.getElementById('entry-note').value.trim();
+      const cls = getClassById(classId);
+
+      if (!cls || !date) {
+        showToast('請選擇班級與請假日期', '⚠️');
+        return;
+      }
+      if (entryState.selectedStudentIds.size === 0) {
+        showToast('請至少勾選 1 位請假學生', '⚠️');
+        return;
+      }
+
+      const itemsTemplate = ALL_ITEM_KEYS.filter(k => entryState.items[k]).map(k => ({
+        key: k,
+        unit: (entryState.items[k].unit || '').trim(),
+        page: (entryState.items[k].page || '').trim(),
+        done: false
+      }));
+
+      const count = entryState.selectedStudentIds.size;
+      entryState.selectedStudentIds.forEach(stuId => {
+        const stu = cls.students.find(s => s.id === stuId);
+        if (!stu) return;
+        appData.records.push({
+          id: generateId('rec'),
+          studentId: stu.id,
+          studentName: stu.name,
+          classId: cls.id,
+          className: cls.name,
+          level: cls.level || '',
+          date,
+          lesson,
+          status: 'pending',
+          scheduledAt: '',
+          items: itemsTemplate.map(i => ({ ...i })),
+          note,
+          createdAt: Date.now()
+        });
+        expandedStudents.add(stu.id);
+      });
+
+      saveData();
+      showToast(`已成功建立 ${count} 筆補課紀錄！`, '🎉');
+      switchTab('tracking');
+    }
+
+    // =========================================================================
+    // 7. 分頁 3：📚 級數課綱庫（級數管理 + 瀏覽器本地 PDF 解析）
+    // =========================================================================
+    function renderSyllabusView() {
+      if (!activeSyllabusLevel || !appData.levels.includes(activeSyllabusLevel)) {
+        activeSyllabusLevel = appData.levels[0] || '';
+      }
+
+      // 渲染級數膠囊卡片
+      const cardsEl = document.getElementById('syllabus-level-cards');
+      if (appData.levels.length === 0) {
+        cardsEl.innerHTML = `<div class="col-span-full text-sm text-slate-400 py-3">尚未建立任何級數，請點擊右上角「＋ 新增級數」。</div>`;
+      } else {
+        cardsEl.innerHTML = appData.levels.map(lvl => {
+          const active = lvl === activeSyllabusLevel;
+          const boundClasses = getClassesByLevel(lvl).map(c => c.name);
+          const sylCount = appData.syllabi.filter(s => s.level === lvl).length;
+          return `
+            <div onclick="selectSyllabusLevel('${escapeHtml(lvl)}')" class="p-3.5 rounded-xl border cursor-pointer transition-all ${active ? 'bg-brand-50 border-brand-500 ring-1 ring-brand-500' : 'bg-slate-50/70 border-slate-200 hover:border-brand-300'}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-bold ${active ? 'text-brand-800' : 'text-slate-800'}">${escapeHtml(lvl)}</span>
+                <div class="flex items-center gap-1">
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">${sylCount} 筆課綱</span>
+                  <button type="button" onclick="event.stopPropagation(); openRenameLevelModal('${escapeHtml(lvl)}')" class="text-[11px] text-slate-400 hover:text-brand-600 px-1.5 py-0.5 rounded" title="改名">改名</button>
+                  <button type="button" onclick="event.stopPropagation(); confirmDeleteLevel('${escapeHtml(lvl)}')" class="text-[11px] text-slate-400 hover:text-rose-600 px-1.5 py-0.5 rounded" title="刪除">刪除</button>
+                </div>
+              </div>
+              <p class="text-xs text-slate-500 mt-1.5 truncate">綁定班級：${boundClasses.length ? escapeHtml(boundClasses.join('、')) : '<span class="italic">尚無班級綁定</span>'}</p>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const hasLevel = Boolean(activeSyllabusLevel);
+      document.getElementById('syllabus-import-container').classList.toggle('hidden', !hasLevel);
+      if (!hasLevel) {
+        document.getElementById('syllabus-saved-list').innerHTML = '';
+        return;
+      }
+
+      document.getElementById('syllabus-import-heading').textContent = `匯入課綱至 ${activeSyllabusLevel}`;
+      document.getElementById('syl-commit-btn').textContent = `確認匯入至 ${activeSyllabusLevel} 課綱`;
+      document.getElementById('syllabus-list-heading').textContent = `${activeSyllabusLevel} 現有課綱列表`;
+      const sharedClasses = getClassesByLevel(activeSyllabusLevel).map(c => c.name);
+      document.getElementById('syllabus-list-shared-note').textContent = sharedClasses.length
+        ? `修改後，所有綁定 ${activeSyllabusLevel} 的班級（${sharedClasses.join('、')}）將即時共用更新。`
+        : `目前尚無班級綁定 ${activeSyllabusLevel}，您可在「班級與名單」設定綁定。`;
+
+      switchSyllabusImportTab(syllabusImportTab);
+      renderManualSylInputs();
+      renderSyllabusList();
+    }
+
+    function selectSyllabusLevel(lvl) {
+      activeSyllabusLevel = lvl;
+      cancelSyllabusPreview();
+      renderSyllabusView();
+    }
+
+    function openCreateLevelModal() {
+      openPromptModal('新增級數', '例如：TEPI03、TEPI04', '', (name) => {
+        if (appData.levels.includes(name)) {
+          showToast('此級數已存在', '⚠️');
+          return;
+        }
+        appData.levels.push(name);
+        activeSyllabusLevel = name;
+        saveData();
+        renderSyllabusView();
+        showToast(`已新增級數 ${name}`, '✅');
+      });
+    }
+
+    function openRenameLevelModal(oldName) {
+      openPromptModal('重新命名級數', `將「${oldName}」更名，所有綁定班級與課綱將同步更新`, oldName, (newName) => {
+        if (newName === oldName) return;
+        if (appData.levels.includes(newName)) {
+          showToast('目標級數名稱已存在', '⚠️');
+          return;
+        }
+        appData.levels = appData.levels.map(l => l === oldName ? newName : l);
+        appData.classes.forEach(c => { if (c.level === oldName) c.level = newName; });
+        appData.syllabi.forEach(s => { if (s.level === oldName) s.level = newName; });
+        appData.records.forEach(r => { if (r.level === oldName) r.level = newName; });
+        if (activeSyllabusLevel === oldName) activeSyllabusLevel = newName;
+        saveData();
+        renderSyllabusView();
+        showToast(`已將級數更名為 ${newName}`, '✅');
+      });
+    }
+
+    function confirmDeleteLevel(level) {
+      const sylCount = appData.syllabi.filter(s => s.level === level).length;
+      const extraHtml = sylCount > 0
+        ? `<label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+             <input type="checkbox" id="del-level-with-syl" checked class="w-4 h-4 rounded" />
+             <span>同時刪除 ${escapeHtml(level)} 的 ${sylCount} 筆課綱資料</span>
+           </label>`
+        : '';
+
+      openConfirmModal(
+        `刪除級數 ${level}`,
+        `確定要刪除級數「${level}」嗎？對應班級將解除級數綁定。`,
+        () => {
+          const delSyl = document.getElementById('del-level-with-syl');
+          const shouldDelSyl = !delSyl || delSyl.checked;
+          appData.levels = appData.levels.filter(l => l !== level);
+          appData.classes.forEach(c => { if (c.level === level) c.level = ''; });
+          if (shouldDelSyl) appData.syllabi = appData.syllabi.filter(s => s.level !== level);
+          activeSyllabusLevel = appData.levels[0] || '';
+          saveData();
+          renderSyllabusView();
+          showToast(`已刪除級數 ${level}`, '🗑️');
+        },
+        '確認刪除',
+        'bg-rose-600 hover:bg-rose-700',
+        extraHtml
+      );
+    }
+
+    function switchSyllabusImportTab(tab) {
+      syllabusImportTab = tab;
+      ['pdf', 'text', 'manual'].forEach(t => {
+        const btn = document.getElementById(`syl-tab-${t}`);
+        const panel = document.getElementById(`syl-panel-${t}`);
+        if (t === tab) {
+          btn.classList.add('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
+          btn.classList.remove('text-slate-600');
+          panel.classList.remove('hidden');
+        } else {
+          btn.classList.remove('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
+          btn.classList.add('text-slate-600');
+          panel.classList.add('hidden');
+        }
+      });
+      document.getElementById('syl-year-options').classList.toggle('hidden', tab === 'manual');
+    }
+
+    // 手動單筆新增
+    function toggleManualSylItem(key) {
+      if (manualSylItems[key]) delete manualSylItems[key];
+      else manualSylItems[key] = { unit: '', page: '' };
+      renderManualSylInputs();
+    }
+
+    function renderManualSylInputs() {
+      document.getElementById('manual-syl-mat-tags').innerHTML = MATERIAL_KEYS.map(k => {
+        const active = Boolean(manualSylItems[k]);
+        return `<button type="button" onclick="toggleManualSylItem('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : '+ '}${k}</button>`;
+      }).join('');
+      document.getElementById('manual-syl-mat-inputs').innerHTML = MATERIAL_KEYS.filter(k => manualSylItems[k]).map(k => `
+        <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-center">
+          <span class="text-xs font-bold text-brand-700 sm:w-24 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(manualSylItems[k].unit)}" oninput="manualSylItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+          <input type="text" value="${escapeHtml(manualSylItems[k].page)}" oninput="manualSylItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+        </div>
+      `).join('');
+
+      document.getElementById('manual-syl-hw-tags').innerHTML = HOMEWORK_KEYS.map(k => {
+        const active = Boolean(manualSylItems[k]);
+        return `<button type="button" onclick="toggleManualSylItem('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : '+ '}${k}</button>`;
+      }).join('');
+      document.getElementById('manual-syl-hw-inputs').innerHTML = HOMEWORK_KEYS.filter(k => manualSylItems[k]).map(k => `
+        <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-center">
+          <span class="text-xs font-bold text-emerald-700 sm:w-36 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(manualSylItems[k].unit)}" oninput="manualSylItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+          <input type="text" value="${escapeHtml(manualSylItems[k].page)}" oninput="manualSylItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+        </div>
+      `).join('');
+    }
+
+    function saveManualSyllabusEntry() {
+      const lesson = document.getElementById('manual-syl-lesson').value.trim();
+      const date = document.getElementById('manual-syl-date').value;
+      const note = document.getElementById('manual-syl-note').value.trim();
+      if (!lesson && !date) {
+        showToast('「課次標籤」與「日期」請至少填寫一項', '⚠️');
+        return;
+      }
+      const items = ALL_ITEM_KEYS.filter(k => manualSylItems[k]).map(k => ({
+        key: k,
+        unit: (manualSylItems[k].unit || '').trim(),
+        page: (manualSylItems[k].page || '').trim()
+      }));
+      appData.syllabi.push({
+        id: generateId('syl'),
+        level: activeSyllabusLevel,
+        lesson,
+        date,
+        items,
+        note
+      });
+      manualSylItems = {};
+      document.getElementById('manual-syl-lesson').value = '';
+      document.getElementById('manual-syl-date').value = '';
+      document.getElementById('manual-syl-note').value = '';
+      saveData();
+      renderSyllabusView();
+      showToast(`已新增 1 筆課綱至 ${activeSyllabusLevel}`, '✅');
+    }
+
+    // PDF.js 解析
+    function initPdfDropzone() {
+      if (typeof pdfjsLib !== 'undefined') {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+      const dz = document.getElementById('pdf-dropzone');
+      if (!dz) return;
+      ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => {
+        e.preventDefault(); e.stopPropagation(); dz.classList.add('dropzone-active');
+      }));
+      ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => {
+        e.preventDefault(); e.stopPropagation(); dz.classList.remove('dropzone-active');
+      }));
+      dz.addEventListener('drop', e => {
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) processPdfFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    function handlePdfFileSelect(e) {
+      if (e.target.files && e.target.files[0]) {
+        processPdfFile(e.target.files[0]);
+        e.target.value = '';
+      }
+    }
+
+    async function processPdfFile(file) {
+      if (typeof pdfjsLib === 'undefined') {
+        showToast('PDF.js 元件尚未載入，請檢查網路', '⚠️');
+        return;
+      }
+      document.getElementById('pdf-loading').classList.remove('hidden');
+      document.getElementById('pdf-scan-warning').classList.add('hidden');
+      try {
+        const buffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+        const lines = [];
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          const groups = [];
+          content.items.forEach(item => {
+            const str = (item.str || '').trim();
+            if (!str) return;
+            const x = item.transform[4];
+            const y = item.transform[5];
+            let g = groups.find(gr => Math.abs(gr.y - y) <= 5);
+            if (!g) { g = { y, items: [] }; groups.push(g); }
+            g.items.push({ x, str });
+          });
+          groups.sort((a, b) => b.y - a.y);
+          groups.forEach(g => {
+            g.items.sort((a, b) => a.x - b.x);
+            const t = g.items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
+            if (t) lines.push(t);
+          });
+        }
+        const raw = lines.join('\n');
+        document.getElementById('syl-raw-textarea').value = raw;
+        if (raw.replace(/\s+/g, '').length < 8) {
+          document.getElementById('pdf-scan-warning').classList.remove('hidden');
+          showToast('此 PDF 可能為掃描圖檔，無法擷取文字', '⚠️');
+          return;
+        }
+        runSyllabusParser(raw);
+      } catch (err) {
+        console.error(err);
+        showToast('PDF 解析失敗，請確認檔案格式', '⚠️');
+      } finally {
+        document.getElementById('pdf-loading').classList.add('hidden');
+      }
+    }
+
+    function parsePastedSyllabusText() {
+      const raw = document.getElementById('syl-raw-textarea').value.trim();
+      if (!raw) {
+        showToast('請先貼上課綱文字', '⚠️');
+        return;
+      }
+      runSyllabusParser(raw);
+    }
+
+    // 同時偵測課次與日期的解析引擎
+    function runSyllabusParser(rawText) {
+      const baseYear = Number(document.getElementById('syl-default-year').value || 2026);
+      const crossYear = document.getElementById('syl-cross-year').checked;
+
+      const monthMap = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+      const lessonRe = /(?:^|[\s|,;(（])((?:Lesson|Day|Session|Class|Week)\s*\.?\s*\d+|L\.?\s*\d+|W\s*\d+|第\s*\d+\s*[堂課週])/i;
+      const numDateRe = /(?:(20\d{2})\s*[\/\-年.]\s*)?(\d{1,2})\s*(?:[\/\-]|月)\s*(\d{1,2})\s*(?:日)?/;
+      const engDateRe = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s*(\d{1,2})(?:st|nd|rd|th)?(?:\s*,?\s*(20\d{2}))?\b/i;
+
+      const kwDefs = [
+        { key: 'SB Writing worksheet', re: /\b(?:SB\s*Writing(?:\s*work\s*sheet)?|Writing\s*WS|SB\s*Writing|Writing|Worksheet)\b/gi },
+        { key: 'SSB', re: /\bSSB\b/gi },
+        { key: 'WB', re: /\b(?:WB|Workbook)\b/gi },
+        { key: 'SB', re: /\bSB\b(?!\s*Writing)/gi },
+        { key: 'Reader', re: /\b(?:Reader|RD)\b/gi },
+        { key: 'Phonics', re: /\b(?:Phonics|PH)\b/gi },
+        { key: 'WE', re: /\b(?:World\s*Explorers?|World\s*explores?|WE)\b/gi },
+        { key: 'Experiment', re: /\b(?:Experiment|Exp\.?|Science)\b/gi }
+      ];
+
+      function formatIso(y, m, d, hasExplicitYear) {
+        if (m < 1 || m > 12 || d < 1 || d > 31) return '';
+        let year = y || baseYear;
+        if (!hasExplicitYear && crossYear && m >= 1 && m <= 3) {
+          year = baseYear + 1;
+        }
+        return `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+
+      const rawLines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const blocks = [];
+      let current = null;
+
+      rawLines.forEach(line => {
+        let detectedLesson = '';
+        let detectedDate = '';
+        let cleaned = line;
+
+        const lMatch = cleaned.match(lessonRe);
+        if (lMatch) {
+          detectedLesson = lMatch[1].replace(/\s+/g, ' ').trim();
+          cleaned = cleaned.replace(lMatch[1], ' ');
+        }
+
+        const nMatch = cleaned.match(numDateRe);
+        const eMatch = cleaned.match(engDateRe);
+        if (nMatch) {
+          const explicitY = Boolean(nMatch[1]);
+          detectedDate = formatIso(Number(nMatch[1]), Number(nMatch[2]), Number(nMatch[3]), explicitY);
+          cleaned = cleaned.replace(nMatch[0], ' ');
+        } else if (eMatch) {
+          const m = monthMap[eMatch[1].toLowerCase()];
+          const explicitY = Boolean(eMatch[3]);
+          detectedDate = formatIso(Number(eMatch[3]), m, Number(eMatch[2]), explicitY);
+          cleaned = cleaned.replace(eMatch[0], ' ');
+        }
+
+        if (detectedLesson || detectedDate) {
+          current = { lesson: detectedLesson, date: detectedDate, chunks: cleaned.trim() ? [cleaned.trim()] : [] };
+          blocks.push(current);
+        } else if (current) {
+          current.chunks.push(line);
+        }
+      });
+
+      const results = blocks.map(b => {
+        const text = b.chunks.join(' | ');
+        const hits = [];
+        kwDefs.forEach(def => {
+          def.re.lastIndex = 0;
+          let m;
+          while ((m = def.re.exec(text)) !== null) {
+            const start = m.index;
+            const end = start + m[0].length;
+            if (!hits.some(h => !(end <= h.start || start >= h.end))) {
+              hits.push({ start, end, key: def.key });
+            }
+          }
+        });
+        hits.sort((a, b) => a.start - b.start);
+
+        const items = [];
+        const notes = [];
+        if (hits.length === 0) {
+          if (text.trim()) notes.push(text.trim());
+        } else {
+          const lead = text.slice(0, hits[0].start).replace(/^[\s|,，、:：\-]+|[\s|,，、:：\-]+$/g, '');
+          if (lead) notes.push(lead);
+          hits.forEach((h, i) => {
+            const endIdx = i + 1 < hits.length ? hits[i + 1].start : text.length;
+            let seg = text.slice(h.end, endIdx).replace(/^[:：\-\s]+|[\s|]+$/g, '');
+            let page = '';
+            let unit = '';
+            const pMatch = seg.match(/(?:pp?\.?\s*\d+(?:\s*[-~～]\s*\d+)?)/i);
+            if (pMatch) {
+              page = pMatch[0].replace(/\s+/g, '');
+              seg = seg.replace(pMatch[0], ' ');
+            }
+            const uMatch = seg.match(/(?:(?:Unit|Ch|U|L)\s*\.?\s*\d+[a-zA-Z]?)/i);
+            if (uMatch) {
+              unit = uMatch[0].trim();
+              seg = seg.replace(uMatch[0], ' ');
+            }
+            seg = seg.replace(/^[\s|,，、:：\-]+|[\s|,，、:：\-]+$/g, '').trim();
+            if (!unit && seg && seg.length <= 26) unit = seg;
+            else if (seg) notes.push(seg);
+
+            const exist = items.find(x => x.key === h.key);
+            if (!exist) items.push({ key: h.key, unit, page });
+          });
+        }
+
+        return {
+          selected: true,
+          lesson: b.lesson,
+          date: b.date,
+          items,
+          note: notes.join(' / ')
+        };
+      });
+
+      if (results.length === 0) {
+        showToast('未偵測到課次或日期，請檢查文字格式或手動新增', 'ℹ️');
+        return;
+      }
+
+      parsedSyllabusPreview = results;
+      renderSyllabusPreview();
+      showToast(`已偵測到 ${results.length} 筆課綱進度，請確認後匯入`, '🎉');
+    }
+
+    function renderSyllabusPreview() {
+      const panel = document.getElementById('syllabus-preview-panel');
+      const list = document.getElementById('syllabus-preview-list');
+      if (parsedSyllabusPreview.length === 0) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+      const selCnt = parsedSyllabusPreview.filter(r => r.selected).length;
+      document.getElementById('syllabus-preview-summary').textContent = `目標級數：${activeSyllabusLevel} · 已勾選 ${selCnt} / ${parsedSyllabusPreview.length} 筆`;
+
+      list.innerHTML = parsedSyllabusPreview.map((row, rIdx) => `
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5 ${row.selected ? '' : 'opacity-50'}">
+          <div class="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100">
+            <input type="checkbox" ${row.selected ? 'checked' : ''} onchange="parsedSyllabusPreview[${rIdx}].selected=this.checked; renderSyllabusPreview();" class="w-4 h-4 rounded" />
+            <input type="text" value="${escapeHtml(row.lesson)}" oninput="parsedSyllabusPreview[${rIdx}].lesson=this.value" placeholder="課次（選填）" class="w-28 sm:w-32 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-indigo-700" />
+            <input type="date" value="${row.date}" onchange="parsedSyllabusPreview[${rIdx}].date=this.value" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-medium" />
+            <button type="button" onclick="addPreviewItemQuick(${rIdx})" class="text-[11px] font-semibold text-brand-600 hover:bg-brand-50 px-2 py-1 rounded-lg ml-auto">＋ 項目</button>
+            <button type="button" onclick="parsedSyllabusPreview.splice(${rIdx},1); renderSyllabusPreview();" class="text-[11px] font-medium text-rose-500 hover:bg-rose-50 px-2 py-1 rounded-lg">刪除列</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${row.items.map((it, iIdx) => `
+              <div class="inline-flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs">
+                <select onchange="parsedSyllabusPreview[${rIdx}].items[${iIdx}].key=this.value" class="bg-transparent font-bold text-slate-700 focus:outline-none">
+                  ${ALL_ITEM_KEYS.map(k => `<option value="${k}" ${it.key === k ? 'selected' : ''}>${k}</option>`).join('')}
+                </select>
+                <input type="text" value="${escapeHtml(it.unit)}" oninput="parsedSyllabusPreview[${rIdx}].items[${iIdx}].unit=this.value" placeholder="單元" class="w-16 bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[11px]" />
+                <input type="text" value="${escapeHtml(it.page)}" oninput="parsedSyllabusPreview[${rIdx}].items[${iIdx}].page=this.value" placeholder="頁數" class="w-16 bg-white border border-slate-200 rounded px-1.5 py-0.5 text-[11px]" />
+                <button type="button" onclick="parsedSyllabusPreview[${rIdx}].items.splice(${iIdx},1); renderSyllabusPreview();" class="text-slate-400 hover:text-rose-600 font-bold">×</button>
+              </div>
+            `).join('')}
+          </div>
+          <input type="text" value="${escapeHtml(row.note)}" oninput="parsedSyllabusPreview[${rIdx}].note=this.value" placeholder="備註（選填）" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-600" />
+        </div>
+      `).join('');
+    }
+
+    function addPreviewItemQuick(rIdx) {
+      const row = parsedSyllabusPreview[rIdx];
+      if (!row) return;
+      row.items.push({ key: 'SB', unit: '', page: '' });
+      renderSyllabusPreview();
+    }
+
+    function cancelSyllabusPreview() {
+      parsedSyllabusPreview = [];
+      document.getElementById('syllabus-preview-panel').classList.add('hidden');
+    }
+
+    function commitSyllabusImport() {
+      const toImport = parsedSyllabusPreview.filter(r => r.selected && (r.lesson.trim() || r.date));
+      if (toImport.length === 0) {
+        showToast('請至少勾選 1 筆包含課次或日期的資料', '⚠️');
+        return;
+      }
+      const mode = document.querySelector('input[name="syl-import-mode"]:checked').value;
+      const runCommit = () => {
+        if (mode === 'replace') {
+          appData.syllabi = appData.syllabi.filter(s => s.level !== activeSyllabusLevel);
+        }
+        toImport.forEach(r => {
+          appData.syllabi.push({
+            id: generateId('syl'),
+            level: activeSyllabusLevel,
+            lesson: r.lesson.trim(),
+            date: r.date || '',
+            items: r.items.map(i => ({ key: i.key, unit: (i.unit || '').trim(), page: (i.page || '').trim() })),
+            note: (r.note || '').trim()
+          });
+        });
+        saveData();
+        cancelSyllabusPreview();
+        renderSyllabusView();
+        showToast(`已成功匯入 ${toImport.length} 筆課綱至 ${activeSyllabusLevel}！`, '🎉');
+      };
+
+      if (mode === 'replace') {
+        openConfirmModal('確認取代既有課綱', `確定要清空 ${activeSyllabusLevel} 原有的課綱，並以這 ${toImport.length} 筆取代嗎？`, runCommit, '確認取代', 'bg-rose-600 hover:bg-rose-700');
+      } else {
+        runCommit();
+      }
+    }
+
+    function setSyllabusSort(mode) {
+      syllabusSortMode = mode;
+      renderSyllabusList();
+    }
+
+    function renderSyllabusList() {
+      ['date', 'lesson'].forEach(m => {
+        const b = document.getElementById(`syl-sort-${m}`);
+        if (m === syllabusSortMode) {
+          b.classList.add('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
+          b.classList.remove('text-slate-600');
+        } else {
+          b.classList.remove('bg-white', 'text-brand-600', 'shadow-xs', 'font-semibold');
+          b.classList.add('text-slate-600');
+        }
+      });
+
+      const q = (document.getElementById('syllabus-search').value || '').trim().toLowerCase();
+      let list = appData.syllabi.filter(s => s.level === activeSyllabusLevel);
+      if (q) {
+        list = list.filter(s => {
+          const hay = `${s.lesson} ${s.date} ${s.note} ${s.items.map(i => `${i.key} ${i.unit} ${i.page}`).join(' ')}`.toLowerCase();
+          return hay.includes(q);
+        });
+      }
+
+      if (syllabusSortMode === 'date') {
+        list.sort((a, b) => (a.date || '9999-99-99').localeCompare(b.date || '9999-99-99') || a.lesson.localeCompare(b.lesson));
+      } else {
+        list.sort((a, b) => (a.lesson || 'zzz').localeCompare(b.lesson || 'zzz', undefined, { numeric: true }));
+      }
+
+      const container = document.getElementById('syllabus-saved-list');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="border border-dashed border-slate-300 rounded-xl p-8 text-center text-sm text-slate-400">目前沒有課綱資料，請透過上方 PDF 解析、貼上文字或手動新增。</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(s => `
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1.5 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              ${s.lesson ? `<span class="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">${escapeHtml(s.lesson)}</span>` : ''}
+              <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold ${s.date ? 'bg-white border border-slate-200 text-slate-700' : 'bg-slate-200/70 text-slate-500'}">${s.date ? '📅 ' + s.date : '純課次'}</span>
+              ${s.items.map(i => {
+                const isMat = isMaterialKey(i.key);
+                const d = [i.unit, i.page].filter(Boolean).join(' ');
+                return `<span class="px-2 py-0.5 rounded-md text-xs font-medium ${isMat ? 'bg-brand-50 text-brand-700' : 'bg-emerald-50 text-emerald-700'}"><b>${escapeHtml(i.key)}</b>${d ? ' ' + escapeHtml(d) : ''}</span>`;
+              }).join('')}
+            </div>
+            ${s.note ? `<p class="text-xs text-slate-500">📌 ${escapeHtml(s.note)}</p>` : ''}
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="openEditSylModal('${s.id}')" class="px-2.5 py-1 text-xs font-medium text-brand-600 hover:bg-brand-50 rounded-lg">編輯</button>
+            <button type="button" onclick="deleteSyllabusEntry('${s.id}')" class="px-2.5 py-1 text-xs font-medium text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg">刪除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openEditSylModal(sylId) {
+      const syl = appData.syllabi.find(s => s.id === sylId);
+      if (!syl) return;
+      editingSylId = sylId;
+      document.getElementById('edit-syl-modal-title').textContent = `編輯 ${syl.level} 課綱`;
+      document.getElementById('edit-syl-lesson').value = syl.lesson || '';
+      document.getElementById('edit-syl-date').value = syl.date || '';
+      document.getElementById('edit-syl-note').value = syl.note || '';
+      editSylItems = {};
+      syl.items.forEach(i => { editSylItems[i.key] = { unit: i.unit || '', page: i.page || '' }; });
+      renderEditSylItemsUI();
+      const modal = document.getElementById('edit-syl-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditSylModal() {
+      editingSylId = null;
+      const modal = document.getElementById('edit-syl-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function toggleEditSylItem(key) {
+      if (editSylItems[key]) delete editSylItems[key];
+      else editSylItems[key] = { unit: '', page: '' };
+      renderEditSylItemsUI();
+    }
+
+    function renderEditSylItemsUI() {
+      document.getElementById('edit-syl-mat-tags').innerHTML = MATERIAL_KEYS.map(k => {
+        const active = Boolean(editSylItems[k]);
+        return `<button type="button" onclick="toggleEditSylItem('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : '+ '}${k}</button>`;
+      }).join('');
+      document.getElementById('edit-syl-mat-inputs').innerHTML = MATERIAL_KEYS.filter(k => editSylItems[k]).map(k => `
+        <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-center">
+          <span class="text-xs font-bold text-brand-700 sm:w-24 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(editSylItems[k].unit)}" oninput="editSylItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+          <input type="text" value="${escapeHtml(editSylItems[k].page)}" oninput="editSylItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+        </div>
+      `).join('');
+
+      document.getElementById('edit-syl-hw-tags').innerHTML = HOMEWORK_KEYS.map(k => {
+        const active = Boolean(editSylItems[k]);
+        return `<button type="button" onclick="toggleEditSylItem('${k}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${active ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : '+ '}${k}</button>`;
+      }).join('');
+      document.getElementById('edit-syl-hw-inputs').innerHTML = HOMEWORK_KEYS.filter(k => editSylItems[k]).map(k => `
+        <div class="flex flex-col sm:flex-row gap-1.5 items-stretch sm:items-center">
+          <span class="text-xs font-bold text-emerald-700 sm:w-36 shrink-0">${k}</span>
+          <input type="text" value="${escapeHtml(editSylItems[k].unit)}" oninput="editSylItems['${k}'].unit=this.value" placeholder="單元/主題" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+          <input type="text" value="${escapeHtml(editSylItems[k].page)}" oninput="editSylItems['${k}'].page=this.value" placeholder="頁數" class="sm:w-32 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs" />
+        </div>
+      `).join('');
+    }
+
+    function saveEditedSyllabus() {
+      const syl = appData.syllabi.find(s => s.id === editingSylId);
+      if (!syl) return;
+      const lesson = document.getElementById('edit-syl-lesson').value.trim();
+      const date = document.getElementById('edit-syl-date').value;
+      if (!lesson && !date) {
+        showToast('「課次」與「日期」請至少保留一項', '⚠️');
+        return;
+      }
+      syl.lesson = lesson;
+      syl.date = date;
+      syl.note = document.getElementById('edit-syl-note').value.trim();
+      syl.items = ALL_ITEM_KEYS.filter(k => editSylItems[k]).map(k => ({
+        key: k,
+        unit: (editSylItems[k].unit || '').trim(),
+        page: (editSylItems[k].page || '').trim()
+      }));
+      saveData();
+      closeEditSylModal();
+      renderSyllabusView();
+      showToast('已更新課綱，綁定班級已即時同步！', '✅');
+    }
+
+    function deleteSyllabusEntry(sylId) {
+      appData.syllabi = appData.syllabi.filter(s => s.id !== sylId);
+      saveData();
+      renderSyllabusView();
+      showToast('已刪除該筆課綱', '🗑️');
+    }
+
+    // =========================================================================
+    // 8. 分頁 4：班級與名單 & Excel 匯入
+    // =========================================================================
+    function renderSettingsView() {
+      setPasteMode(pasteMode);
+      const targetSel = document.getElementById('paste-target-class');
+      const prevT = targetSel.value;
+      targetSel.innerHTML = appData.classes.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      if (prevT && appData.classes.some(c => c.id === prevT)) targetSel.value = prevT;
+
+      const listEl = document.getElementById('settings-classes-list');
+      listEl.innerHTML = appData.classes.map(c => `
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <div class="flex items-center gap-2">
+                <h3 class="text-base font-bold text-slate-800">${escapeHtml(c.name)}</h3>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${c.students.length} 人</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="openRenameClassModal('${c.id}')" class="text-xs text-slate-500 hover:text-brand-600 px-2 py-1 rounded-lg hover:bg-brand-50">改名</button>
+                <button type="button" onclick="confirmDeleteClass('${c.id}')" class="text-xs text-slate-400 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50">刪除</button>
+              </div>
+            </div>
+
+            <!-- 綁定級數下拉 -->
+            <div class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+              <span class="text-xs font-semibold text-slate-600 shrink-0">綁定級數：</span>
+              <select onchange="onChangeClassLevel('${c.id}', this.value)" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-semibold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="" ${!c.level ? 'selected' : ''}>未綁定級數</option>
+                ${appData.levels.map(l => `<option value="${escapeHtml(l)}" ${c.level === l ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}
+                <option value="__new__">＋ 新增級數...</option>
+              </select>
+            </div>
+
+            <!-- 學生標籤 -->
+            <div class="flex flex-wrap gap-1.5 min-h-[32px]">
+              ${c.students.length ? c.students.map(s => `
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700">
+                  ${escapeHtml(s.name)}
+                  <button type="button" onclick="removeStudent('${c.id}', '${s.id}')" class="text-slate-400 hover:text-rose-600 font-bold leading-none ml-0.5">×</button>
+                </span>
+              `).join('') : `<p class="text-xs text-slate-400 italic py-1">尚無學生</p>`}
+            </div>
+          </div>
+
+          <!-- 單筆新增學生 -->
+          <div class="flex gap-2 pt-2 border-t border-slate-100">
+            <input type="text" id="add-stu-${c.id}" onkeydown="if(event.key==='Enter') addSingleStudent('${c.id}');" placeholder="輸入學生姓名..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white" />
+            <button type="button" onclick="addSingleStudent('${c.id}')" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-xl shrink-0">＋ 加入</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function onChangeClassLevel(classId, value) {
+      const cls = getClassById(classId);
+      if (!cls) return;
+      if (value === '__new__') {
+        openPromptModal('新增級數並綁定', `為「${cls.name}」建立新級數（如 TEPI03）`, '', (name) => {
+          if (!appData.levels.includes(name)) appData.levels.push(name);
+          cls.level = name;
+          saveData();
+          renderSettingsView();
+          showToast(`已建立 ${name} 並綁定至 ${cls.name}`, '✅');
+        });
+        renderSettingsView();
+        return;
+      }
+      cls.level = value;
+      saveData();
+      showToast(value ? `${cls.name} 已綁定級數 ${value}` : `已解除 ${cls.name} 的級數綁定`, '✅');
+    }
+
+    function addNewClass() {
+      const input = document.getElementById('new-class-name');
+      const name = input.value.trim();
+      if (!name) return;
+      if (appData.classes.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+        showToast('班級名稱已存在', '⚠️');
+        return;
+      }
+      appData.classes.push({ id: generateId('cls'), name, level: '', students: [] });
+      input.value = '';
+      saveData();
+      renderSettingsView();
+      showToast(`已新增班級「${name}」`, '✅');
+    }
+
+    function openRenameClassModal(classId) {
+      const cls = getClassById(classId);
+      if (!cls) return;
+      openPromptModal('修改班級名稱', '', cls.name, (newName) => {
+        cls.name = newName;
+        appData.records.forEach(r => { if (r.classId === classId) r.className = newName; });
+        saveData();
+        renderSettingsView();
+        showToast(`已更名為「${newName}」`, '✅');
+      });
+    }
+
+    function confirmDeleteClass(classId) {
+      const cls = getClassById(classId);
+      if (!cls) return;
+      openConfirmModal('刪除班級', `確定要刪除「${cls.name}」及其學生名單嗎？`, () => {
+        appData.classes = appData.classes.filter(c => c.id !== classId);
+        saveData();
+        renderSettingsView();
+        showToast('已刪除班級', '🗑️');
+      });
+    }
+
+    function addSingleStudent(classId) {
+      const cls = getClassById(classId);
+      const input = document.getElementById(`add-stu-${classId}`);
+      const name = (input.value || '').trim();
+      if (!cls || !name) return;
+      if (cls.students.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+        showToast(`「${name}」已在名單中`, '⚠️');
+        return;
+      }
+      cls.students.push({ id: generateId('stu'), name });
+      input.value = '';
+      saveData();
+      renderSettingsView();
+      showToast(`已加入「${name}」`, '✅');
+    }
+
+    function removeStudent(classId, stuId) {
+      const cls = getClassById(classId);
+      if (!cls) return;
+      cls.students = cls.students.filter(s => s.id !== stuId);
+      saveData();
+      renderSettingsView();
+      showToast('已移除學生', '🗑️');
+    }
+
+    // Excel 範本下載與匯入
+    function downloadExcelTemplate() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel 元件尚未載入', '⚠️');
+        return;
+      }
+      const rows = [
+        ['班級', '級數', '學生姓名'],
+        ['Casper班', 'TEPI01', 'Amy 陳艾米'],
+        ['Bella班', 'TEPI01', 'Ella 吳依拉'],
+        ['Vivi班', 'TEPI02', 'Henry 黃彥博'],
+        ['Mia班', '', 'Kevin 周楷文'],
+        ['RS2026班', '', 'Mia 鄭雅雯']
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 14 }, { wch: 12 }, { wch: 22 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '學生名單');
+      XLSX.writeFile(wb, '學生名單範本_級數版.xlsx');
+      showToast('已下載「學生名單範本_級數版.xlsx」', '📥');
+    }
+
+    function initExcelDropzone() {
+      const dz = document.getElementById('excel-dropzone');
+      if (!dz) return;
+      ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => {
+        e.preventDefault(); e.stopPropagation(); dz.classList.add('dropzone-active');
+      }));
+      ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => {
+        e.preventDefault(); e.stopPropagation(); dz.classList.remove('dropzone-active');
+      }));
+      dz.addEventListener('drop', e => {
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) processExcelFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    function handleExcelFileSelect(e) {
+      if (e.target.files && e.target.files[0]) {
+        processExcelFile(e.target.files[0]);
+        e.target.value = '';
+      }
+    }
+
+    function processExcelFile(file) {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel 元件尚未載入', '⚠️');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          const parsedMap = new Map(); // className -> { level, students: Set }
+          const ensureCls = (cName) => {
+            const key = String(cName || '').trim();
+            if (!key) return null;
+            if (!parsedMap.has(key)) parsedMap.set(key, { level: '', students: new Set() });
+            return parsedMap.get(key);
+          };
+
+          const firstSheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+          const header = (rows[0] || []).map(h => String(h).trim().toLowerCase());
+          const cIdx = header.findIndex(h => ['班級', 'class', '班別'].includes(h));
+          const lIdx = header.findIndex(h => ['級數', 'level'].includes(h));
+          const nIdx = header.findIndex(h => ['學生姓名', '姓名', '名字', 'name', 'student'].includes(h));
+          const eIdx = header.findIndex(h => ['英文名', '英文名字', 'english', 'english name'].includes(h));
+          const chIdx = header.findIndex(h => ['中文名', '中文名字', 'chinese', 'chinese name'].includes(h));
+
+          if (cIdx !== -1 && (nIdx !== -1 || eIdx !== -1 || chIdx !== -1)) {
+            for (let i = 1; i < rows.length; i++) {
+              const r = rows[i];
+              if (!r) continue;
+              const entry = ensureCls(r[cIdx]);
+              if (!entry) continue;
+              if (lIdx !== -1 && String(r[lIdx] || '').trim()) entry.level = String(r[lIdx]).trim();
+              const sName = (eIdx !== -1 && chIdx !== -1)
+                ? [r[eIdx], r[chIdx]].map(v => String(v || '').trim()).filter(Boolean).join(' ')
+                : String(r[nIdx !== -1 ? nIdx : (eIdx !== -1 ? eIdx : chIdx)] || '').trim();
+              if (sName) entry.students.add(sName);
+            }
+          } else if (wb.SheetNames.length > 1) {
+            wb.SheetNames.forEach(sName => {
+              const sRows = XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1, defval: '' });
+              const entry = ensureCls(sName);
+              sRows.forEach((r, idx) => {
+                const val = String((r && r[0]) || '').trim();
+                if (!val) return;
+                if (idx === 0 && ['姓名', '學生姓名', 'name'].includes(val.toLowerCase())) return;
+                entry.students.add(val);
+              });
+            });
+          } else {
+            rows.forEach((r, idx) => {
+              if (!r || r.length < 2) return;
+              if (idx === 0 && ['班級', 'class'].includes(String(r[0]).trim().toLowerCase())) return;
+              const entry = ensureCls(r[0]);
+              if (!entry) return;
+              if (r.length >= 3) {
+                if (String(r[1]).trim()) entry.level = String(r[1]).trim();
+                if (String(r[2]).trim()) entry.students.add(String(r[2]).trim());
+              } else {
+                if (String(r[1]).trim()) entry.students.add(String(r[1]).trim());
+              }
+            });
+          }
+          showExcelPreview(parsedMap);
+        } catch (err) {
+          console.error(err);
+          showToast('讀取 Excel 檔案失敗', '⚠️');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function setPasteMode(mode) {
+      pasteMode = mode;
+      const bm = document.getElementById('paste-mode-multi');
+      const bs = document.getElementById('paste-mode-single');
+      const sw = document.getElementById('paste-single-class-wrap');
+      if (mode === 'multi-col') {
+        bm.classList.add('bg-white', 'text-brand-600', 'shadow-xs'); bm.classList.remove('text-slate-600');
+        bs.classList.remove('bg-white', 'text-brand-600', 'shadow-xs'); bs.classList.add('text-slate-600');
+        sw.classList.add('hidden');
+      } else {
+        bs.classList.add('bg-white', 'text-brand-600', 'shadow-xs'); bs.classList.remove('text-slate-600');
+        bm.classList.remove('bg-white', 'text-brand-600', 'shadow-xs'); bm.classList.add('text-slate-600');
+        sw.classList.remove('hidden');
+      }
+    }
+
+    function parsePastedExcelText() {
+      const raw = document.getElementById('excel-paste-textarea').value.trim();
+      if (!raw) return;
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsedMap = new Map();
+      const ensureCls = (cName) => {
+        const key = String(cName || '').trim();
+        if (!parsedMap.has(key)) parsedMap.set(key, { level: '', students: new Set() });
+        return parsedMap.get(key);
+      };
+
+      if (pasteMode === 'single-class') {
+        const cls = getClassById(document.getElementById('paste-target-class').value);
+        if (!cls) return;
+        const entry = ensureCls(cls.name);
+        lines.forEach(l => l.split(/[\t,，、]+/).map(s => s.trim()).filter(Boolean).forEach(n => entry.students.add(n)));
+      } else {
+        lines.forEach(l => {
+          const cols = l.split(/\t|,|，/).map(s => s.trim()).filter(Boolean);
+          if (cols.length < 2) return;
+          const entry = ensureCls(cols[0]);
+          if (cols.length >= 3) {
+            entry.level = cols[1];
+            entry.students.add(cols.slice(2).join(' '));
+          } else {
+            entry.students.add(cols[1]);
+          }
+        });
+      }
+      showExcelPreview(parsedMap);
+    }
+
+    function showExcelPreview(parsedMap) {
+      if (parsedMap.size === 0) {
+        showToast('未偵測到有效名單資料', '⚠️');
+        return;
+      }
+      let newStuCnt = 0;
+      let dupCnt = 0;
+      const items = [];
+      parsedMap.forEach((val, clsName) => {
+        const existCls = appData.classes.find(c => c.name === clsName);
+        const existNames = new Set((existCls ? existCls.students : []).map(s => s.name.toLowerCase()));
+        const added = [];
+        let dups = 0;
+        val.students.forEach(n => {
+          if (existNames.has(n.toLowerCase())) dups++;
+          else added.push(n);
+        });
+        newStuCnt += added.length;
+        dupCnt += dups;
+        items.push({ className: clsName, level: val.level, isNewClass: !existCls, newNames: added, dups });
+      });
+
+      pendingExcelImport = items;
+      document.getElementById('excel-preview-summary').textContent = `偵測到 ${items.length} 個班級、${newStuCnt} 位新學生` + (dupCnt ? `（略過 ${dupCnt} 位重複）` : '');
+      document.getElementById('excel-preview-details').innerHTML = items.map(it => `
+        <div class="bg-white p-3 rounded-xl border border-brand-100 text-xs space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-800">${escapeHtml(it.className)}${it.level ? ` <span class="text-indigo-600">(${escapeHtml(it.level)})</span>` : ''}</span>
+            <span class="text-[11px] text-slate-500">${it.isNewClass ? '新班' : '既有'} · +${it.newNames.length}人</span>
+          </div>
+          <div class="flex flex-wrap gap-1">${it.newNames.map(n => `<span class="px-1.5 py-0.5 bg-slate-100 rounded">${escapeHtml(n)}</span>`).join('') || '<span class="text-slate-400">皆已存在</span>'}</div>
+        </div>
+      `).join('');
+      document.getElementById('excel-preview-panel').classList.remove('hidden');
+    }
+
+    function cancelExcelPreview() {
+      pendingExcelImport = null;
+      document.getElementById('excel-preview-panel').classList.add('hidden');
+    }
+
+    function commitExcelPreview() {
+      if (!pendingExcelImport) return;
+      let count = 0;
+      pendingExcelImport.forEach(it => {
+        if (it.level && !appData.levels.includes(it.level)) appData.levels.push(it.level);
+        let cls = appData.classes.find(c => c.name === it.className);
+        if (!cls) {
+          cls = { id: generateId('cls'), name: it.className, level: it.level || '', students: [] };
+          appData.classes.push(cls);
+        } else if (it.level) {
+          cls.level = it.level;
+        }
+        it.newNames.forEach(n => {
+          cls.students.push({ id: generateId('stu'), name: n });
+          count++;
+        });
+      });
+      saveData();
+      cancelExcelPreview();
+      document.getElementById('excel-paste-textarea').value = '';
+      renderSettingsView();
+      showToast(`匯入完成！新增 ${count} 位學生`, '🎉');
+    }
+
+    // 備份、清空與重設
+    function exportDataJSON() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `補課追蹤備份_級數版_${getRelativeDate(0)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已匯出全部資料 (JSON)', '⬇️');
+    }
+
+    function importDataJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          appData = migrateData(JSON.parse(ev.target.result));
+          activeSyllabusLevel = appData.levels[0] || '';
+          saveData();
+          renderSettingsView();
+          showToast('備份還原成功（已自動相容舊版格式）！', '🎉');
+        } catch (err) {
+          showToast('JSON 格式不正確', '⚠️');
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function openClearDataModal() {
+      const extraHtml = `
+        <label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+          <input type="checkbox" id="clear-also-syllabi" class="w-4 h-4 rounded" />
+          <span>同時清空範例級數（TEPI01、TEPI02）與課綱庫</span>
+        </label>
+      `;
+      openConfirmModal(
+        '清空範例資料（保留 5 個班級）',
+        '將清除所有請假補課紀錄與範例學生，並保留 Casper班、Bella班、Vivi班、Mia班、RS2026班。',
+        () => {
+          const alsoSyl = document.getElementById('clear-also-syllabi')?.checked;
+          appData.classes = [
+            { id: 'cls_casper', name: 'Casper班', level: alsoSyl ? '' : 'TEPI01', students: [] },
+            { id: 'cls_bella', name: 'Bella班', level: alsoSyl ? '' : 'TEPI01', students: [] },
+            { id: 'cls_vivi', name: 'Vivi班', level: alsoSyl ? '' : 'TEPI02', students: [] },
+            { id: 'cls_mia', name: 'Mia班', level: '', students: [] },
+            { id: 'cls_rs2026', name: 'RS2026班', level: '', students: [] }
+          ];
+          appData.records = [];
+          if (alsoSyl) {
+            appData.levels = [];
+            appData.syllabi = [];
+            activeSyllabusLevel = '';
+          }
+          expandedStudents.clear();
+          saveData();
+          renderSettingsView();
+          showToast('已清空範例資料，5 個班級已保留！', '🧹');
+        },
+        '確認清空',
+        'bg-amber-600 hover:bg-amber-700',
+        extraHtml
+      );
+    }
+
+    function confirmResetDemoData() {
+      openConfirmModal('重設為範例資料', '確定要清除目前所有資料，重新載入預設範例嗎？', () => {
+        appData = createDefaultData();
+        activeSyllabusLevel = appData.levels[0] || '';
+        expandedStudents = new Set(['stu_c1']);
+        saveData();
+        renderSettingsView();
+        showToast('已重設為範例資料', '↺');
+      });
+    }
+
+    // =========================================================================
+    // 9. 初始化啟動
+    // =========================================================================
+    window.onload = function () {
+      initPdfDropzone();
+      initExcelDropzone();
+      updateHeaderLiveStats();
+      switchTab('tracking');
+    };
+  </script>
+</body>
+</html>
