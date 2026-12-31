@@ -1246,23 +1246,134 @@
     }
 
     function parseRawSyllabusLines(text) {
-      const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const rawLines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const parsed = [];
+
+      const isNoiseLine = (line) => {
+        if (/Course\s*Guide/i.test(line) && /Page\s*\d+\s*of\s*\d+/i.test(line)) return true;
+        if (/^(Target Language|Class Texts|Homework Texts|Classwork\b|U\s*=\s*unit|HW\s*=\s*Homework|TM\s*=\s*Teacher)/i.test(line)) return true;
+        if (/^(TEPI\d+|TEP\d+|SHANE|ENGLISH SCHOOL|Reader:\s*Red Dog)/i.test(line)) return true;
+        return false;
+      };
+
+      // 只抽取 Day 幾對應的 Class Texts / Classwork，略過 Homework、Spelling、Notes
+      const extractClassTextsOnly = (blockText) => {
+        const materials = {};
+        let note = '';
+
+        // 修正 PDF 偶爾將英文字母或數字拆開的情況
+        const clean = blockText
+          .replace(/\bS\s+B\s*:/gi, 'SB:')
+          .replace(/\bSS\s+B\s*:/gi, 'SSB:')
+          .replace(/\bP\s*F\s*\+\s*:/gi, 'PF+:')
+          .replace(/\bP\s*F\s*:/gi, 'PF:')
+          .replace(/\bF\s*P\s*(\d)\s*:/gi, 'FP$1:')
+          .replace(/\bU\s+(\d+)\b/gi, 'U$1')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        // 截斷 Notes / Homework / Spelling 常見開頭，避免抓到右欄雜訊
+        const cutMatch = clean.match(/\b(1\.\s*Today's Lesson Planning|Today's Lesson Planning|Set\s+\d+\s*-\s*\d+|Test\s+\d+\s*-\s*\d+|MyET\s*:|WB\s*:|WWS\s*:)/i);
+        const classBlock = cutMatch ? clean.slice(0, cutMatch.index).trim() : clean;
+
+        // 1) TEPI22 風格：SB Page 33 Vocabulary / SB Page 35 Grammar ...
+        const sbPages = [...classBlock.matchAll(/\bSB\s+Page\s+(\d+)\s*(Vocabulary|Listening|Grammar|Speaking|Reading|Writing|Review)?/gi)];
+        if (sbPages.length) {
+          materials.SB = sbPages
+            .map(m => `P.${m[1]}${m[2] ? ' ' + m[2] : ''}`)
+            .join(', ');
+        } else {
+          // 2) TEPI06 / TEPI10 風格：SB: (U11) Vocabulary/Listening / Story Time / Grammar / Project / Review
+          const sbColon = classBlock.match(/\bSB\s*[:：]\s*(\(?U\d+\)?\s*(?:Vocabulary\s*\/?\s*Listening|Story Time|Grammar|Writing|Review|Project\s*\d+|Set up the Writing Worksheet)|Project\s*\d+|Review\s*\d*)/i);
+          if (sbColon) {
+            materials.SB = sbColon[1].replace(/[()]/g, '').replace(/\s*\/\s*/g, '/').trim();
+          }
+        }
+
+        // 3) Phonics：FP2 / FP3
+        const fpMatch = classBlock.match(/\b(FP[23])\s*[:：]\s*([^|;\n]{2,42}?)(?=\s+(?:SB:|SSB:|PF\+?[:]|Reader:|RR\b|TBWWM\b|WB:|MyET:|1\.\s*Today|$))/i);
+        if (fpMatch) {
+          materials.Phonics = fpMatch[2].trim();
+        }
+
+        // 4) Reader / Pathfinder：PF / PF+ / RR / TBWWM / Chapter X
+        const pfMatch = classBlock.match(/\b(PF\+?)\s*[:：]?\s*(Story\s*\d+\s*p?\d*(?:\s*-\s*\d+)?)/i);
+        const rrMatch = classBlock.match(/\b(RR|TBWWM)\s*(p\d+(?:\s*-\s*\d+)?|review the whole story|the whole story)/i);
+        const chapMatch = [...classBlock.matchAll(/\b(Chapters?\s*\d+(?:\s*\+\s*\d+)?)/gi)];
+        if (pfMatch) {
+          materials.Reader = `${pfMatch[1]} ${pfMatch[2].replace(/\s*-\s*/g, '-')}`.trim();
+        } else if (rrMatch) {
+          materials.Reader = `${rrMatch[1]} ${rrMatch[2].replace(/\s*-\s*/g, '-')}`.trim();
+        } else if (chapMatch.length) {
+          materials.Reader = [...new Set(chapMatch.map(m => m[1]))].join(', ');
+        }
+
+        // 5) SSB (Super Skills Book)
+        const ssbMatch = classBlock.match(/\bSSB\s*[:：]\s*(Unit\s*\d+|U\d+)/i);
+        if (ssbMatch) {
+          materials.SSB = ssbMatch[1].replace(/\s+/g, ' ').trim();
+        }
+
+        // 6) 特殊堂次標記
+        if (/Mid\s*-\s*Term\s*(Test|Exam)|Midterm\s*(Test|Exam)/i.test(classBlock)) note = 'Midterm Exam';
+        else if (/Final\s*(Test|Exam)/i.test(classBlock)) note = 'Final Exam';
+        else if (/Presentation\s*Day/i.test(classBlock)) note = 'Presentation Day';
+        else {
+          const proj = classBlock.match(/\bProject\s*\d+/i);
+          if (proj) note = proj[0];
+        }
+
+        return { materials, homeworks: {}, note };
+      };
+
       let cur = null;
-      lines.forEach(line => {
-        const dayMatch = line.match(/^(Day\s*\d+|Lesson\s*\d+|Class\s*\d+)/i);
-        if (dayMatch) {
-          if (cur) parsed.push(cur);
-          cur = { id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), lesson: dayMatch[1].replace(/\s+/g, ' '), materials: {}, homeworks: {}, note: '' };
-          const rest = line.slice(dayMatch[0].length).trim();
-          if (rest) cur.note = rest;
+      let curBuffer = [];
+
+      const flushCur = () => {
+        if (!cur) return;
+        const block = curBuffer.join(' ');
+        const extracted = extractClassTextsOnly(block);
+        if (!Object.keys(extracted.materials).length && !extracted.note) {
+          // 保留簡單手動貼上格式相容（如 SB U3 P.24-27）
+          curBuffer.forEach(line => {
+            const kv = line.match(/^(SB|WB|SSB|Phonics|Reader|WE|Writing|Listening|Review|Quiz)\b[:\s]*(.*)$/i);
+            if (kv) cur.materials[kv[1]] = kv[2].trim();
+          });
+        } else {
+          Object.assign(cur.materials, extracted.materials);
+          if (extracted.note) cur.note = extracted.note;
+        }
+        parsed.push(cur);
+        cur = null;
+        curBuffer = [];
+      };
+
+      rawLines.forEach(line => {
+        if (isNoiseLine(line)) return;
+
+        // 支援「Day 1」、「Lesson 1」或表格最左欄數字開頭（如 "1 Today I will..." / "6 SB Page 41" / "11 Midterm Exam"）
+        const explicitDay = line.match(/^(Day\s*\d+|Lesson\s*\d+|Class\s*\d+)\b[:\s-]*(.*)$/i);
+        const tableRowDay = !explicitDay && line.match(/^(\d{1,2})\s+(Today I will|SB\b|Mid\s*-\s*Term|Midterm|Final\s*(Test|Exam)|Presentation\s*Day|Reader:|Review\b)/i);
+
+        if (explicitDay) {
+          flushCur();
+          const num = (explicitDay[1].match(/\d+/) || [''])[0];
+          const label = num ? `Day ${num}` : explicitDay[1].replace(/\s+/g, ' ');
+          cur = { id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), lesson: label, materials: {}, homeworks: {}, note: '' };
+          if (explicitDay[2]) curBuffer.push(explicitDay[2]);
+        } else if (tableRowDay) {
+          flushCur();
+          const num = Number(tableRowDay[1]);
+          if (num >= 1 && num <= 32) {
+            cur = { id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), lesson: `Day ${num}`, materials: {}, homeworks: {}, note: '' };
+            curBuffer.push(line.slice(tableRowDay[1].length).trim());
+          }
         } else if (cur) {
-          const kv = line.match(/^(SB|WB|SSB|Phonics|Reader|WE|Writing|Listening|Review|Quiz)\b[:\s]*(.*)$/i);
-          if (kv) cur.materials[kv[1]] = kv[2].trim();
-          else cur.note = cur.note ? `${cur.note} / ${line}` : line;
+          curBuffer.push(line);
         }
       });
-      if (cur) parsed.push(cur);
+      flushCur();
+
       return parsed;
     }
 
@@ -1293,17 +1404,40 @@
       const file = event.target.files?.[0];
       if (!file) return;
       const status = document.getElementById('syl-pdf-status');
-      status.textContent = '正在解析 PDF 文字...';
+      status.textContent = '正在以表格座標還原 PDF 排版並解析...';
       try {
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         const buf = await file.arrayBuffer();
         const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
         let fullText = '';
+
         for (let i = 1; i <= pdf.numPages; i++) {
           const page = await pdf.getPage(i);
           const content = await page.getTextContent();
-          fullText += content.items.map(it => it.str).join('\n') + '\n';
+
+          // 依 Y 座標分組（容忍度 5px），再依 X 座標由左到右排序，還原表格每一列
+          const rows = [];
+          content.items.forEach(it => {
+            const str = String(it.str || '').trim();
+            if (!str) return;
+            const x = it.transform[4];
+            const y = it.transform[5];
+            let row = rows.find(r => Math.abs(r.y - y) <= 5);
+            if (!row) {
+              row = { y, items: [] };
+              rows.push(row);
+            }
+            row.items.push({ x, str });
+          });
+
+          rows.sort((a, b) => b.y - a.y); // PDF 座標 Y 越大越靠上方
+          const pageLines = rows.map(r => {
+            r.items.sort((a, b) => a.x - b.x);
+            return r.items.map(it => it.str).join(' ');
+          });
+          fullText += pageLines.join('\n') + '\n';
         }
+
         status.textContent = `已讀取 ${pdf.numPages} 頁 PDF`;
         showSyllabusPreview(parseRawSyllabusLines(fullText));
       } catch (e) {
