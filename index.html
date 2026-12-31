@@ -388,7 +388,8 @@
     const STORAGE_KEY = 'makeup_tracker_level_v2';
     const THEME_KEY = 'makeup_tracker_theme_mode';
 
-    const MATERIAL_TAGS = ['SB', 'WB', 'SSB', 'Phonics', 'Reader', 'WE', 'Writing', 'Listening', 'Review', 'Quiz'];
+    const MATERIAL_TAGS = ['SB', 'WB', 'SSB', 'Phonics', 'Reader', 'WE', 'Writing', 'Listening', 'Review', 'Quiz', '期中考', '期末考'];
+    const STANDALONE_MATERIAL_TAGS = new Set(['期中考', '期末考', 'Review', 'Quiz']);
     const HOMEWORK_TAGS = ['WB HW', 'Audio', 'Writing HW', 'Reading', 'Vocab'];
     const SB_UNIT_OPTIONS = Array.from({ length: 20 }, (_, i) => `U${i + 1}`);
     const SB_SECTION_OPTIONS = ['Vocabulary/Listening', 'Story time', 'Grammar'];
@@ -1161,7 +1162,11 @@
       (list || []).forEach(s => {
         const n = extractDayNumber(s.lesson);
         const matEntries = Object.entries(s.materials || {});
-        const hasMatContent = matEntries.some(([k, v]) => String(k || '').trim() !== '' && String(v || '').trim() !== '');
+        const hasMatContent = matEntries.some(([k, v]) => {
+          const kk = String(k || '').trim();
+          const vv = String(v || '').trim();
+          return kk !== '' && (vv !== '' || STANDALONE_MATERIAL_TAGS.has(kk));
+        });
         const hasNote = Boolean(String(s.note || '').trim());
         if (!hasMatContent && !hasNote) {
           emptyLessons.push(s.lesson || '未命名課次');
@@ -1581,8 +1586,8 @@
         if (!Object.keys(extracted.materials).length && !extracted.note) {
           // 保留簡單手動貼上格式相容（如 SB U3 P.24-27）
           curBuffer.forEach(line => {
-            const kv = line.match(/^(SB|WB|SSB|Phonics|Reader|WE|Writing|Listening|Review|Quiz)\b[:\s]*(.*)$/i);
-            if (kv) cur.materials[kv[1]] = kv[2].trim();
+            const kv = line.match(/^(SB|WB|SSB|Phonics|Reader|WE|Writing|Listening|Review|Quiz|期中考|期末考)(?:[:：\s]+(.*)|$)/i);
+            if (kv) cur.materials[kv[1]] = (kv[2] || '').trim();
           });
         } else {
           Object.assign(cur.materials, extracted.materials);
@@ -1724,7 +1729,11 @@
 
       list.innerHTML = pendingParsedSyllabi.map((s, idx) => {
         const matEntries = Object.entries(s.materials || {});
-        const hasContent = matEntries.some(([k, v]) => String(k || '').trim() && String(v || '').trim()) || Boolean(String(s.note || '').trim());
+        const hasContent = matEntries.some(([k, v]) => {
+          const kk = String(k || '').trim();
+          const vv = String(v || '').trim();
+          return kk !== '' && (vv !== '' || STANDALONE_MATERIAL_TAGS.has(kk));
+        }) || Boolean(String(s.note || '').trim());
         const existingKeys = new Set(Object.keys(s.materials || {}));
         const addableTags = MATERIAL_TAGS.filter(t => !existingKeys.has(t));
 
@@ -1918,7 +1927,7 @@
           Object.entries(s.materials || {}).forEach(([k, v]) => {
             const kk = String(k || '').trim();
             const vv = String(v || '').trim();
-            if (kk && vv) cleanMaterials[kk] = vv;
+            if (kk && (vv || STANDALONE_MATERIAL_TAGS.has(kk))) cleanMaterials[kk] = vv;
           });
           return {
             id: s.id || ('s_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
