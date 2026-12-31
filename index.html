@@ -214,6 +214,10 @@
 
         <!-- 手動單筆新增區 -->
         <div id="syl-panel-manual" class="hidden space-y-3 pt-2">
+          <div id="manual-syl-editing-banner" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
+            <span id="manual-syl-editing-label" class="font-bold">正在編輯課綱</span>
+            <button type="button" onclick="cancelEditSyllabusEntry()" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/40">取消編輯</button>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <select id="manual-syl-lesson" class="h-[38px] py-[10px] leading-4 sm:py-[8px] sm:leading-5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 text-xs sm:text-sm font-semibold">
               <option value="">選擇課次（Day 1 ~ Day 32）</option>
@@ -262,22 +266,33 @@
             <div id="manual-syl-hw-tags" class="flex flex-wrap gap-1.5"></div>
             <div id="manual-syl-hw-details" class="space-y-1.5"></div>
           </div>
-          <button type="button" onclick="saveManualSyllabusEntry()" class="min-h-[40px] px-5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl">＋ 儲存此筆課綱（自動同步補課紀錄）</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="manual-syl-submit-btn" onclick="saveManualSyllabusEntry()" class="min-h-[40px] px-5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl">＋ 儲存此筆課綱（自動同步補課紀錄）</button>
+            <button type="button" id="manual-syl-cancel-btn" onclick="cancelEditSyllabusEntry()" class="hidden min-h-[40px] px-4 border border-slate-300 dark:border-slate-700 text-xs font-semibold rounded-xl">取消編輯</button>
+          </div>
         </div>
 
-        <!-- 解析預覽區 -->
+        <!-- 解析預覽區（可手動編輯 + 缺漏天數防呆檢查） -->
         <div id="syl-import-preview" class="hidden space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div id="syl-preview-title" class="text-xs font-bold text-emerald-700 dark:text-emerald-400"></div>
-            <div class="flex gap-2">
-              <button type="button" onclick="commitSyllabusImport('merge')" class="min-h-[34px] px-3 bg-emerald-600 text-white text-xs font-semibold rounded-lg">合併新增</button>
-              <button type="button" onclick="commitSyllabusImport('replace')" class="min-h-[34px] px-3 bg-rose-600 text-white text-xs font-semibold rounded-lg">取代既有課綱</button>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="addBlankPreviewItem()" class="min-h-[34px] px-2.5 border border-brand-300 dark:border-brand-700 text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/40 text-xs font-semibold rounded-lg">＋ 新增空白堂次</button>
+              <button type="button" onclick="sortPreviewItems()" class="min-h-[34px] px-2.5 border border-slate-300 dark:border-slate-700 text-xs font-semibold rounded-lg">↕️ 依 Day 排序</button>
+              <button type="button" onclick="commitSyllabusImport('merge')" class="min-h-[34px] px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg">合併新增</button>
+              <button type="button" onclick="commitSyllabusImport('replace')" class="min-h-[34px] px-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg">取代既有課綱</button>
               <button type="button" onclick="clearSyllabusPreview()" class="min-h-[34px] px-2.5 border border-slate-300 dark:border-slate-700 text-xs rounded-lg">取消</button>
             </div>
           </div>
-          <div id="syl-preview-list" class="max-h-60 overflow-y-auto space-y-2 text-xs"></div>
+          <!-- 防呆檢查面板：缺漏天數 / 重複天數 / 空白內容 -->
+          <div id="syl-preview-audit" class="space-y-2"></div>
+          <!-- 可編輯預覽卡片列表 -->
+          <div id="syl-preview-list" class="max-h-[28rem] overflow-y-auto space-y-2.5 text-xs pr-0.5"></div>
         </div>
       </div>
+
+      <!-- 既有課綱堂數完整度防呆檢查列 -->
+      <div id="syllabus-coverage-bar"></div>
 
       <!-- 既有課綱列表 -->
       <div id="syllabus-entries-list" class="space-y-2.5"></div>
@@ -394,6 +409,9 @@
     let selectedSylLevel = 'TEPI02';
     let manualSylMatState = {};
     let manualSylHwState = {};
+    let editingSyllabusId = null;
+    let syllabusExpectedDays = 25;
+    let previewExpectedDays = 25;
     let pendingParsedSyllabi = [];
     let confirmCallback = null;
 
@@ -474,6 +492,11 @@
           }));
         });
       }
+
+      // 確保每個級數的課綱依 Day 1, Day 2, ... 順序排列
+      Object.keys(out.syllabi).forEach(lvl => {
+        sortSyllabiList(out.syllabi[lvl]);
+      });
 
       // records: 支援舊版 studentName & items[] 或新版 student & materials{}
       out.records = (Array.isArray(raw.records) ? raw.records : []).map(r => {
@@ -997,7 +1020,7 @@
 
       const picker = document.getElementById('batch-syllabus-picker');
       if (picker && cls) {
-        const list = appData.syllabi[cls.level] || [];
+        const list = sortSyllabiList([...(appData.syllabi[cls.level] || [])]);
         picker.innerHTML = `<option value="">✨ 從 ${escapeHtml(cls.level)} 課綱快速帶入...</option>` +
           list.map(s => `<option value="${s.id}">${escapeHtml(s.lesson)}</option>`).join('');
       }
@@ -1115,6 +1138,137 @@
     }
 
     // ==================== 級數課綱庫 ====================
+    function extractDayNumber(lessonStr) {
+      const m = String(lessonStr || '').match(/(?:Day|Lesson|Class)\s*(\d+)/i) || String(lessonStr || '').match(/\b(\d+)\b/);
+      return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
+    }
+
+    function sortSyllabiList(list) {
+      if (!Array.isArray(list)) return [];
+      return list.sort((a, b) => {
+        const na = extractDayNumber(a.lesson);
+        const nb = extractDayNumber(b.lesson);
+        if (na !== nb) return na - nb;
+        return String(a.lesson || '').localeCompare(String(b.lesson || ''), 'zh-Hant', { numeric: true });
+      });
+    }
+
+    function analyzeSyllabusCoverage(list, expectedTotal) {
+      const counts = {};
+      const emptyLessons = [];
+      let maxDay = 0;
+
+      (list || []).forEach(s => {
+        const n = extractDayNumber(s.lesson);
+        const matEntries = Object.entries(s.materials || {});
+        const hasMatContent = matEntries.some(([k, v]) => String(k || '').trim() !== '' && String(v || '').trim() !== '');
+        const hasNote = Boolean(String(s.note || '').trim());
+        if (!hasMatContent && !hasNote) {
+          emptyLessons.push(s.lesson || '未命名課次');
+        }
+        if (n !== Number.MAX_SAFE_INTEGER && n >= 1 && n <= 60) {
+          counts[n] = (counts[n] || 0) + 1;
+          if (n > maxDay) maxDay = n;
+        }
+      });
+
+      const target = Math.max(1, Math.min(60, Number(expectedTotal) || 25));
+      const missingDays = [];
+      const gapDays = [];
+      const duplicateDays = [];
+
+      for (let d = 1; d <= target; d++) {
+        if (!counts[d]) missingDays.push(d);
+        if (d <= maxDay && !counts[d]) gapDays.push(d);
+      }
+      Object.keys(counts).map(Number).sort((a, b) => a - b).forEach(d => {
+        if (counts[d] > 1) duplicateDays.push({ day: d, count: counts[d] });
+      });
+
+      const coveredCount = Object.keys(counts).filter(d => Number(d) >= 1 && Number(d) <= target).length;
+      return { target, maxDay, coveredCount, missingDays, gapDays, duplicateDays, emptyLessons };
+    }
+
+    function updateSyllabusExpectedDays(val) {
+      const n = Math.max(1, Math.min(32, parseInt(val, 10) || 25));
+      syllabusExpectedDays = n;
+      renderSyllabusCoverageBar();
+    }
+
+    function renderSyllabusCoverageBar() {
+      const bar = document.getElementById('syllabus-coverage-bar');
+      if (!bar) return;
+      const list = appData.syllabi[selectedSylLevel] || [];
+      const maxExisting = list.reduce((mx, s) => {
+        const n = extractDayNumber(s.lesson);
+        return (n !== Number.MAX_SAFE_INTEGER && n <= 32 && n > mx) ? n : mx;
+      }, 0);
+      const effectiveTarget = Math.max(syllabusExpectedDays, maxExisting);
+      const audit = analyzeSyllabusCoverage(list, effectiveTarget);
+
+      const isComplete = audit.missingDays.length === 0 && audit.duplicateDays.length === 0;
+      const cardColor = isComplete
+        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/80'
+        : 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/80';
+
+      bar.innerHTML = `
+        <div class="rounded-2xl border p-3.5 space-y-2.5 ${cardColor}">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="font-bold ${isComplete ? 'text-emerald-800 dark:text-emerald-300' : 'text-amber-900 dark:text-amber-200'}">
+                ${isComplete ? '✅' : '🛡️'} ${escapeHtml(selectedSylLevel)} 堂數防呆檢查
+              </span>
+              <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full font-bold ${isComplete ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'}">
+                已建立 ${audit.coveredCount} / ${audit.target} 堂
+              </span>
+            </div>
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span>預期總堂數</span>
+              <input type="number" min="1" max="32" value="${audit.target}" onchange="updateSyllabusExpectedDays(this.value)" class="w-16 h-[30px] text-center bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-bold" />
+            </label>
+          </div>
+
+          ${audit.duplicateDays.length ? `
+            <div class="text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-xl px-3 py-2">
+              ⚠️ 偵測到重複課次：${audit.duplicateDays.map(d => `Day ${d.day}（${d.count} 筆）`).join('、')}，建議刪除多餘項目。
+            </div>
+          ` : ''}
+
+          ${audit.missingDays.length ? `
+            <div class="space-y-1.5">
+              <div class="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                以下 ${audit.missingDays.length} 天尚未新增（點擊可直接帶入手動新增）：
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${audit.missingDays.map(d => `
+                  <button type="button" onclick="quickFillManualMissingDay(${d})" class="inline-flex items-center justify-center min-h-[28px] px-2.5 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-xs font-bold transition-colors">
+                    ＋ Day ${d}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : `
+            <div class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              Day 1 ~ Day ${audit.target} 皆已完整建立！
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function quickFillManualMissingDay(dayNum) {
+      cancelEditSyllabusEntry(true);
+      switchSyllabusImportTab('manual');
+      const lessonSel = document.getElementById('manual-syl-lesson');
+      if (lessonSel) {
+        lessonSel.value = `Day ${dayNum}`;
+        lessonSel.focus();
+      }
+      const panel = document.getElementById('syl-panel-manual');
+      if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      showToast(`已帶入 Day ${dayNum}，請填入教材後儲存`);
+    }
+
     function renderSyllabusView() {
       const sel = document.getElementById('syl-level-select');
       if (sel) {
@@ -1123,6 +1277,11 @@
         sel.value = selectedSylLevel;
       }
       renderManualSylTagGroups();
+
+      if (Array.isArray(appData.syllabi[selectedSylLevel])) {
+        sortSyllabiList(appData.syllabi[selectedSylLevel]);
+      }
+      renderSyllabusCoverageBar();
 
       const q = (document.getElementById('syl-search-input')?.value || '').trim().toLowerCase();
       const list = (appData.syllabi[selectedSylLevel] || []).filter(s => {
@@ -1138,21 +1297,75 @@
       }
 
       box.innerHTML = list.map(s => `
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 flex items-start justify-between gap-2">
-          <div class="space-y-1 text-xs sm:text-sm">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border ${editingSyllabusId === s.id ? 'border-amber-400 ring-2 ring-amber-200 dark:ring-amber-900/60' : 'border-slate-200 dark:border-slate-800'} p-3.5 flex items-start justify-between gap-2">
+          <div class="space-y-1 text-xs sm:text-sm min-w-0">
             <div class="font-bold text-brand-700 dark:text-brand-300">${escapeHtml(s.lesson)}</div>
             <div class="text-slate-700 dark:text-slate-200">${Object.entries(s.materials || {}).map(([k, v]) => `<span class="inline-block mr-2"><b>${escapeHtml(k)}</b> ${escapeHtml(v)}</span>`).join('') || '<span class="text-slate-400">無教材</span>'}</div>
             ${Object.keys(s.homeworks || {}).length ? `<div class="text-xs text-slate-500">作業：${Object.entries(s.homeworks).map(([k, v]) => `${escapeHtml(k)} ${escapeHtml(v)}`).join('、')}</div>` : ''}
             ${s.note ? `<div class="text-xs text-slate-400">備註：${escapeHtml(s.note)}</div>` : ''}
           </div>
-          <button type="button" onclick="deleteSyllabusEntry('${s.id}')" class="text-xs text-slate-400 hover:text-rose-600 shrink-0 px-2 py-1">刪除</button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="editSyllabusEntry('${s.id}')" class="text-xs text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/50 rounded-lg px-2 py-1 font-semibold">編輯</button>
+            <button type="button" onclick="deleteSyllabusEntry('${s.id}')" class="text-xs text-slate-400 hover:text-rose-600 rounded-lg px-2 py-1">刪除</button>
+          </div>
         </div>
       `).join('');
     }
 
     function onSylLevelChange() {
       selectedSylLevel = document.getElementById('syl-level-select').value;
+      cancelEditSyllabusEntry(true);
       renderSyllabusView();
+    }
+
+    function editSyllabusEntry(sylId) {
+      const syl = (appData.syllabi[selectedSylLevel] || []).find(s => s.id === sylId);
+      if (!syl) return;
+      editingSyllabusId = syl.id;
+      switchSyllabusImportTab('manual');
+      const lessonSel = document.getElementById('manual-syl-lesson');
+      if (lessonSel) {
+        const hasOption = [...lessonSel.options].some(o => o.value === syl.lesson);
+        if (!hasOption && syl.lesson) {
+          const opt = document.createElement('option');
+          opt.value = syl.lesson;
+          opt.textContent = syl.lesson;
+          lessonSel.appendChild(opt);
+        }
+        lessonSel.value = syl.lesson || '';
+      }
+      document.getElementById('manual-syl-note').value = syl.note || '';
+      manualSylMatState = Object.assign({}, syl.materials || {});
+      manualSylHwState = Object.assign({}, syl.homeworks || {});
+
+      const banner = document.getElementById('manual-syl-editing-banner');
+      const label = document.getElementById('manual-syl-editing-label');
+      const submitBtn = document.getElementById('manual-syl-submit-btn');
+      const cancelBtn = document.getElementById('manual-syl-cancel-btn');
+      if (banner) banner.classList.remove('hidden');
+      if (label) label.textContent = `正在編輯：${syl.lesson || '未命名課次'}`;
+      if (submitBtn) submitBtn.textContent = '💾 儲存修改（自動同步補課紀錄）';
+      if (cancelBtn) cancelBtn.classList.remove('hidden');
+
+      renderManualSylTagGroups();
+      renderSyllabusView();
+      document.getElementById('syl-panel-manual')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function cancelEditSyllabusEntry(silent = false) {
+      editingSyllabusId = null;
+      const lessonEl = document.getElementById('manual-syl-lesson');
+      const noteEl = document.getElementById('manual-syl-note');
+      if (lessonEl) lessonEl.value = '';
+      if (noteEl) noteEl.value = '';
+      manualSylMatState = {};
+      manualSylHwState = {};
+      document.getElementById('manual-syl-editing-banner')?.classList.add('hidden');
+      const submitBtn = document.getElementById('manual-syl-submit-btn');
+      if (submitBtn) submitBtn.textContent = '＋ 儲存此筆課綱（自動同步補課紀錄）';
+      document.getElementById('manual-syl-cancel-btn')?.classList.add('hidden');
+      renderManualSylTagGroups();
+      if (!silent) renderSyllabusView();
     }
 
     function switchSyllabusImportTab(tab) {
@@ -1174,9 +1387,10 @@
       const hBox = document.getElementById('manual-syl-hw-tags');
       const hDet = document.getElementById('manual-syl-hw-details');
       if (!mBox) return;
-      mBox.innerHTML = MATERIAL_TAGS.map(k => {
+      const allMatKeys = [...new Set([...MATERIAL_TAGS, ...Object.keys(manualSylMatState)])];
+      mBox.innerHTML = allMatKeys.map(k => {
         const on = Object.prototype.hasOwnProperty.call(manualSylMatState, k);
-        return `<button type="button" onclick="toggleManualSylMat('${k}')" class="min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border ${on ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'}">${k}</button>`;
+        return `<button type="button" onclick="toggleManualSylMat('${escapeHtml(k)}')" class="min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border ${on ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'}">${escapeHtml(k)}</button>`;
       }).join('');
       mDet.innerHTML = Object.entries(manualSylMatState).map(([k, v]) => {
         if (k === 'SB') return renderSbBuilderHTML('manual', v);
@@ -1187,9 +1401,10 @@
           </div>
         `;
       }).join('');
-      hBox.innerHTML = HOMEWORK_TAGS.map(k => {
+      const allHwKeys = [...new Set([...HOMEWORK_TAGS, ...Object.keys(manualSylHwState)])];
+      hBox.innerHTML = allHwKeys.map(k => {
         const on = Object.prototype.hasOwnProperty.call(manualSylHwState, k);
-        return `<button type="button" onclick="toggleManualSylHw('${k}')" class="min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border ${on ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'}">${k}</button>`;
+        return `<button type="button" onclick="toggleManualSylHw('${escapeHtml(k)}')" class="min-h-[32px] px-2.5 rounded-lg text-xs font-semibold border ${on ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700'}">${escapeHtml(k)}</button>`;
       }).join('');
       hDet.innerHTML = Object.entries(manualSylHwState).map(([k, v]) => `
         <div class="flex items-center gap-2">
@@ -1216,29 +1431,59 @@
       const note = (document.getElementById('manual-syl-note').value || '').trim();
       if (!lesson) return showToast('請選擇課次（Day 1 ~ Day 32）', '!');
       if (!appData.syllabi[selectedSylLevel]) appData.syllabi[selectedSylLevel] = [];
-      const newSyl = {
-        id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        lesson,
-        materials: Object.assign({}, manualSylMatState),
-        homeworks: Object.assign({}, manualSylHwState),
-        note
+
+      const list = appData.syllabi[selectedSylLevel];
+      const materials = Object.assign({}, manualSylMatState);
+      const homeworks = Object.assign({}, manualSylHwState);
+
+      const finalizeSave = (targetEntry, isUpdate) => {
+        if (targetEntry) {
+          targetEntry.lesson = lesson;
+          targetEntry.materials = materials;
+          targetEntry.homeworks = homeworks;
+          targetEntry.note = note;
+        } else {
+          targetEntry = {
+            id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            lesson,
+            materials,
+            homeworks,
+            note
+          };
+          list.push(targetEntry);
+        }
+        sortSyllabiList(list);
+        const syncedCount = syncAllMatchingRecordsForLesson(selectedSylLevel, targetEntry);
+        cancelEditSyllabusEntry(true);
+        saveData();
+        renderSyllabusView();
+        const actionWord = isUpdate ? '更新' : '新增';
+        if (syncedCount > 0) showToast(`已${actionWord} ${lesson}，並同步更新 ${syncedCount} 筆補課紀錄`);
+        else showToast(`已${actionWord} ${lesson}（已依 Day 排序）`);
       };
-      appData.syllabi[selectedSylLevel].push(newSyl);
-      const syncedCount = syncAllMatchingRecordsForLesson(selectedSylLevel, newSyl);
-      document.getElementById('manual-syl-lesson').value = '';
-      document.getElementById('manual-syl-note').value = '';
-      manualSylMatState = {};
-      manualSylHwState = {};
-      saveData();
-      renderManualSylTagGroups();
-      renderSyllabusView();
-      if (syncedCount > 0) showToast(`已新增 ${lesson}，並同步更新 ${syncedCount} 筆補課紀錄`);
-      else showToast(`已新增 ${lesson} 至 ${selectedSylLevel}`);
+
+      if (editingSyllabusId) {
+        const existing = list.find(s => s.id === editingSyllabusId);
+        return finalizeSave(existing || null, Boolean(existing));
+      }
+
+      const duplicate = list.find(s => normalizeLessonKey(s.lesson) === normalizeLessonKey(lesson));
+      if (duplicate) {
+        openConfirmModal(
+          `${lesson} 已存在`,
+          `${selectedSylLevel} 已經有「${duplicate.lesson}」的課綱了，要直接覆蓋更新原本的內容嗎？`,
+          () => finalizeSave(duplicate, true)
+        );
+        return;
+      }
+
+      finalizeSave(null, false);
     }
 
     function deleteSyllabusEntry(sylId) {
       openConfirmModal('刪除課綱', '確定要刪除這筆課綱嗎？', () => {
         appData.syllabi[selectedSylLevel] = (appData.syllabi[selectedSylLevel] || []).filter(s => s.id !== sylId);
+        if (editingSyllabusId === sylId) cancelEditSyllabusEntry(true);
         saveData();
         renderSyllabusView();
         showToast('已刪除課綱');
@@ -1378,21 +1623,239 @@
     }
 
     function showSyllabusPreview(items) {
-      pendingParsedSyllabi = items;
+      pendingParsedSyllabi = sortSyllabiList((items || []).map(it => ({
+        id: it.id || ('s_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        lesson: String(it.lesson || '').trim(),
+        materials: Object.assign({}, it.materials || {}),
+        homeworks: Object.assign({}, it.homeworks || {}),
+        note: String(it.note || '').trim()
+      })));
       const box = document.getElementById('syl-import-preview');
-      const title = document.getElementById('syl-preview-title');
-      const list = document.getElementById('syl-preview-list');
-      if (!items.length) {
+      if (!pendingParsedSyllabi.length) {
         box.classList.add('hidden');
         return showToast('未辨識出 Day / Lesson 課次，請確認格式', '!');
       }
+      const maxParsed = pendingParsedSyllabi.reduce((mx, s) => {
+        const n = extractDayNumber(s.lesson);
+        return (n !== Number.MAX_SAFE_INTEGER && n <= 32 && n > mx) ? n : mx;
+      }, 0);
+      previewExpectedDays = Math.max(syllabusExpectedDays, maxParsed);
       box.classList.remove('hidden');
-      title.textContent = `已解析出 ${items.length} 筆課綱，請確認後匯入 ${selectedSylLevel}`;
-      list.innerHTML = items.map(s => `
-        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-          <b>${escapeHtml(s.lesson)}</b>：${Object.entries(s.materials).map(([k, v]) => `${escapeHtml(k)} ${escapeHtml(v)}`).join('、') || escapeHtml(s.note)}
+      renderSyllabusPreview();
+    }
+
+    function updatePreviewExpectedDays(val) {
+      previewExpectedDays = Math.max(1, Math.min(32, parseInt(val, 10) || 25));
+      renderSyllabusPreviewAudit();
+    }
+
+    function renderSyllabusPreviewAudit() {
+      const title = document.getElementById('syl-preview-title');
+      const auditBox = document.getElementById('syl-preview-audit');
+      if (title) {
+        title.textContent = `已解析出 ${pendingParsedSyllabi.length} 筆課綱（可直接編輯後匯入 ${selectedSylLevel}）`;
+      }
+      if (!auditBox) return;
+
+      const audit = analyzeSyllabusCoverage(pendingParsedSyllabi, previewExpectedDays);
+      const hasIssues = audit.missingDays.length > 0 || audit.duplicateDays.length > 0 || audit.emptyLessons.length > 0;
+
+      auditBox.innerHTML = `
+        <div class="rounded-xl border p-3 space-y-2 ${hasIssues ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800' : 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800'}">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="font-bold ${hasIssues ? 'text-amber-900 dark:text-amber-200' : 'text-emerald-800 dark:text-emerald-300'}">
+                ${hasIssues ? '🛡️ 掃描防呆檢查' : '✅ 掃描完整無缺漏'}
+              </span>
+              <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full font-bold ${audit.missingDays.length ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white'}">
+                涵蓋 ${audit.coveredCount} / ${audit.target} 堂
+              </span>
+            </div>
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span>預期總堂數</span>
+              <input type="number" min="1" max="32" value="${audit.target}" onchange="updatePreviewExpectedDays(this.value)" class="w-16 h-[28px] text-center bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-bold" />
+            </label>
+          </div>
+
+          ${audit.duplicateDays.length ? `
+            <div class="text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-lg px-2.5 py-1.5">
+              ⚠️ 偵測到重複課次：${audit.duplicateDays.map(d => `Day ${d.day}（${d.count} 筆）`).join('、')}，請刪除或修正課次名稱。
+            </div>
+          ` : ''}
+
+          ${audit.emptyLessons.length ? `
+            <div class="text-xs font-semibold text-amber-800 dark:text-amber-300">
+              💡 尚未辨識出教材內容（請手動補填）：${audit.emptyLessons.map(l => escapeHtml(l)).join('、')}
+            </div>
+          ` : ''}
+
+          ${audit.missingDays.length ? `
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                  ⚠️ 以下 ${audit.missingDays.length} 天沒有掃描到（點擊可直接補建空白編輯卡）：
+                </span>
+                <button type="button" onclick="addAllMissingDaysToPreview()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold">
+                  ＋ 一鍵補齊全部缺漏 (${audit.missingDays.length})
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${audit.missingDays.map(d => `
+                  <button type="button" onclick="addMissingDayToPreview(${d})" class="inline-flex items-center justify-center min-h-[26px] px-2 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-[11px] font-bold">
+                    ＋ Day ${d}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
         </div>
-      `).join('');
+      `;
+    }
+
+    function renderSyllabusPreview() {
+      const box = document.getElementById('syl-import-preview');
+      const list = document.getElementById('syl-preview-list');
+      if (!pendingParsedSyllabi.length) {
+        box.classList.add('hidden');
+        return;
+      }
+      renderSyllabusPreviewAudit();
+      if (!list) return;
+
+      list.innerHTML = pendingParsedSyllabi.map((s, idx) => {
+        const matEntries = Object.entries(s.materials || {});
+        const hasContent = matEntries.some(([k, v]) => String(k || '').trim() && String(v || '').trim()) || Boolean(String(s.note || '').trim());
+        const existingKeys = new Set(Object.keys(s.materials || {}));
+        const addableTags = MATERIAL_TAGS.filter(t => !existingKeys.has(t));
+
+        return `
+          <div id="preview-item-${idx}" class="p-3 rounded-xl border space-y-2 ${hasContent ? 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700' : 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800'}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <input type="text" value="${escapeHtml(s.lesson)}" oninput="updatePreviewLesson(${idx}, this.value)" placeholder="如 Day 1" class="w-24 h-[30px] bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg px-2 text-xs font-bold text-brand-700 dark:text-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                ${!hasContent ? '<span class="text-[11px] font-semibold text-amber-700 dark:text-amber-300">待補填教材</span>' : ''}
+              </div>
+              <div class="flex items-center gap-1.5">
+                ${addableTags.length ? `
+                  <select onchange="addPreviewMaterial(${idx}, this.value); this.value='';" class="h-[30px] py-[6px] leading-4 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg px-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    <option value="">＋ 新增教材...</option>
+                    ${addableTags.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
+                  </select>
+                ` : ''}
+                <button type="button" onclick="removePreviewItem(${idx})" class="h-[30px] px-2 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">刪除</button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              ${matEntries.length ? matEntries.map(([k, v], mIdx) => `
+                <div class="flex items-center gap-1.5">
+                  <span class="w-16 text-[11px] font-bold text-slate-600 dark:text-slate-300 shrink-0">${escapeHtml(k)}</span>
+                  <input type="text" value="${escapeHtml(v)}" oninput="updatePreviewMaterial(${idx}, ${mIdx}, this.value)" placeholder="輸入單元 / 頁數..." class="flex-1 min-w-0 h-[30px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  <button type="button" onclick="removePreviewMaterial(${idx}, ${mIdx})" class="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-sm shrink-0" title="移除此教材">×</button>
+                </div>
+              `).join('') : '<div class="text-[11px] text-slate-400">尚無教材項目，可點上方「＋ 新增教材...」補上。</div>'}
+            </div>
+
+            <div class="flex items-center gap-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-700/70">
+              <span class="w-16 text-[11px] font-semibold text-slate-400 shrink-0">備註</span>
+              <input type="text" value="${escapeHtml(s.note || '')}" oninput="updatePreviewNote(${idx}, this.value)" placeholder="選填（如 Midterm Exam、Project 1）..." class="flex-1 min-w-0 h-[30px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updatePreviewLesson(idx, val) {
+      if (!pendingParsedSyllabi[idx]) return;
+      pendingParsedSyllabi[idx].lesson = val;
+      renderSyllabusPreviewAudit();
+    }
+
+    function updatePreviewMaterial(idx, matIdx, val) {
+      const item = pendingParsedSyllabi[idx];
+      if (!item || !item.materials) return;
+      const key = Object.keys(item.materials)[matIdx];
+      if (key !== undefined) {
+        item.materials[key] = val;
+        renderSyllabusPreviewAudit();
+      }
+    }
+
+    function updatePreviewNote(idx, val) {
+      if (!pendingParsedSyllabi[idx]) return;
+      pendingParsedSyllabi[idx].note = val;
+      renderSyllabusPreviewAudit();
+    }
+
+    function addPreviewMaterial(idx, tag) {
+      const item = pendingParsedSyllabi[idx];
+      if (!item || !tag) return;
+      if (!item.materials) item.materials = {};
+      if (!Object.prototype.hasOwnProperty.call(item.materials, tag)) {
+        item.materials[tag] = '';
+      }
+      renderSyllabusPreview();
+    }
+
+    function removePreviewMaterial(idx, matIdx) {
+      const item = pendingParsedSyllabi[idx];
+      if (!item || !item.materials) return;
+      const key = Object.keys(item.materials)[matIdx];
+      if (key !== undefined) delete item.materials[key];
+      renderSyllabusPreview();
+    }
+
+    function removePreviewItem(idx) {
+      pendingParsedSyllabi.splice(idx, 1);
+      renderSyllabusPreview();
+    }
+
+    function addMissingDayToPreview(dayNum) {
+      const newItem = {
+        id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        lesson: `Day ${dayNum}`,
+        materials: { SB: '' },
+        homeworks: {},
+        note: ''
+      };
+      pendingParsedSyllabi.push(newItem);
+      sortSyllabiList(pendingParsedSyllabi);
+      renderSyllabusPreview();
+      const newIdx = pendingParsedSyllabi.indexOf(newItem);
+      if (newIdx >= 0) {
+        const el = document.getElementById('preview-item-' + newIdx);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      showToast(`已補建 Day ${dayNum} 編輯卡`);
+    }
+
+    function addAllMissingDaysToPreview() {
+      const audit = analyzeSyllabusCoverage(pendingParsedSyllabi, previewExpectedDays);
+      if (!audit.missingDays.length) return;
+      audit.missingDays.forEach(d => {
+        pendingParsedSyllabi.push({
+          id: 's_' + Date.now() + '_' + d + '_' + Math.random().toString(36).slice(2, 5),
+          lesson: `Day ${d}`,
+          materials: { SB: '' },
+          homeworks: {},
+          note: ''
+        });
+      });
+      sortSyllabiList(pendingParsedSyllabi);
+      renderSyllabusPreview();
+      showToast(`已一鍵補齊 ${audit.missingDays.length} 天編輯卡`);
+    }
+
+    function addBlankPreviewItem() {
+      const audit = analyzeSyllabusCoverage(pendingParsedSyllabi, previewExpectedDays);
+      const nextDay = audit.missingDays.length ? audit.missingDays[0] : (audit.maxDay + 1);
+      addMissingDayToPreview(nextDay);
+    }
+
+    function sortPreviewItems() {
+      sortSyllabiList(pendingParsedSyllabi);
+      renderSyllabusPreview();
+      showToast('已依 Day 順序排列');
     }
 
     function parsePastedSyllabusText() {
@@ -1449,13 +1912,51 @@
 
     function commitSyllabusImport(mode) {
       if (!pendingParsedSyllabi.length) return;
-      if (!appData.syllabi[selectedSylLevel] || mode === 'replace') appData.syllabi[selectedSylLevel] = [];
-      appData.syllabi[selectedSylLevel].push(...pendingParsedSyllabi);
-      pendingParsedSyllabi.forEach(s => syncAllMatchingRecordsForLesson(selectedSylLevel, s));
+      const cleaned = pendingParsedSyllabi
+        .map(s => {
+          const cleanMaterials = {};
+          Object.entries(s.materials || {}).forEach(([k, v]) => {
+            const kk = String(k || '').trim();
+            const vv = String(v || '').trim();
+            if (kk && vv) cleanMaterials[kk] = vv;
+          });
+          return {
+            id: s.id || ('s_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+            lesson: String(s.lesson || '').trim(),
+            materials: cleanMaterials,
+            homeworks: Object.assign({}, s.homeworks || {}),
+            note: String(s.note || '').trim()
+          };
+        })
+        .filter(s => s.lesson);
+
+      if (!cleaned.length) return showToast('沒有可匯入的有效課次', '!');
+
+      if (!appData.syllabi[selectedSylLevel] || mode === 'replace') {
+        appData.syllabi[selectedSylLevel] = cleaned;
+      } else {
+        const targetList = appData.syllabi[selectedSylLevel];
+        cleaned.forEach(item => {
+          const existIdx = targetList.findIndex(x => normalizeLessonKey(x.lesson) === normalizeLessonKey(item.lesson));
+          if (existIdx >= 0) {
+            targetList[existIdx] = Object.assign({}, targetList[existIdx], {
+              lesson: item.lesson,
+              materials: item.materials,
+              homeworks: item.homeworks,
+              note: item.note
+            });
+          } else {
+            targetList.push(item);
+          }
+        });
+      }
+
+      sortSyllabiList(appData.syllabi[selectedSylLevel]);
+      cleaned.forEach(s => syncAllMatchingRecordsForLesson(selectedSylLevel, s));
       clearSyllabusPreview();
       saveData();
       renderSyllabusView();
-      showToast(`已匯入課綱至 ${selectedSylLevel}`);
+      showToast(`已匯入 ${cleaned.length} 筆課綱至 ${selectedSylLevel}（已依 Day 排序）`);
     }
 
     function clearSyllabusPreview() {
