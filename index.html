@@ -1881,8 +1881,8 @@
         if (hasWritingWs) materials.Writing = 'Writing Worksheet';
       }
 
-      // 2) Phonics：FP1 / FP2 / FP3 / FP4
-      const fpMatch = classBlock.match(/\b(FP[1-4])\s*[:：]\s*([^|;\n]{2,90}?)(?=\s+(?:SB\s*[:：]|SSB\s*[:：]|PF\+?\s*[:：]|Reader\s*[:：]|RR\b|TBWWM\b|WB\s*[:：]|MyET\s*[:：]|1\.\s*Today|$))/i);
+      // 2) Phonics：FP1 / FP2 / FP3 / FP4（同時支援位於中段與位於 Class Texts 最末行）
+      const fpMatch = classBlock.match(/\b(FP[1-4])\s*[:：]\s*([^|;\n]{2,90}?)(?=\s+(?:SB\s*[:：]|SSB\s*[:：]|PF\+?\s*[:：]|Reader\s*[:：]|RR\b|TBWWM\b|WB\s*[:：]|MyET\s*[:：]|1\.\s*Today)|$)/i);
       if (fpMatch) {
         materials.Phonics = fpMatch[2].trim();
       }
@@ -2206,16 +2206,17 @@
 
         if (!validAnchors.length) return;
 
-        // 找出表頭底緣（支援 TEPI10 多行黃色表頭與 TEPI22 單行灰色表頭，絕不蓋到第一列）
+        // 找出表頭底緣（支援 TEPI06/TEPI10 多行黃色表頭與 TEPI22 單行灰色表頭，優先使用 PDF 實際表頭底線，絕不蓋到第一列）
         const hLinesAll = (pg.hLines || []).slice().sort((a, b) => a - b);
-        const headerBorderBelow = hLinesAll.find(ly => ly > headerY + 4 && ly < validAnchors[0].y - 1);
+        const headerBordersBelow = hLinesAll.filter(ly => ly > headerY + (hasTargetLangCol ? 18 : 4) && ly < validAnchors[0].y - 1);
+        const headerBorderBelow = headerBordersBelow.length ? headerBordersBelow[headerBordersBelow.length - 1] : null;
         const headerDescBottom = segs
-          .filter(it => it.y >= headerY - 30 && it.y <= Math.min(headerY + 105, validAnchors[0].y - 8) && /^(?:V\s*=\s*vocabulary|More\s*\(TBWWM\)|Worksheets\s*\(WWS\)|ICQ\s*=|TM\s*=|HW\s*=|Class\s*Texts|Homework\s*Texts|Target\s*Language|U\s*=\s*unit|A\s*=\s*answer)/i.test(it.str))
+          .filter(it => it.y >= headerY - 30 && it.y <= Math.min(headerY + 115, validAnchors[0].y - 8) && /^(?:V\s*=\s*vocabulary|More\s*\(TBWWM\)|Worksheets\s*\(WWS\)|\(PF\+?\)|Pathfinder|ICQ\s*=|TM\s*=|HW\s*=|Class\s*Texts|Homework\s*Texts|Target\s*Language|U\s*=\s*unit|A\s*=\s*answer)/i.test(it.str))
           .reduce((mx, it) => Math.max(mx, it.y), headerY + 6);
 
-        const bodyTopY = hasTargetLangCol
-          ? (headerDescBottom + 6)
-          : (headerBorderBelow != null ? headerBorderBelow : Math.min(headerY + 12, validAnchors[0].y - 4));
+        const bodyTopY = headerBorderBelow != null
+          ? headerBorderBelow
+          : (hasTargetLangCol ? (headerDescBottom + 6) : Math.min(headerY + 12, validAnchors[0].y - 4));
         const bodyBottomY = footerY - 8;
 
         // 2) 精準切出每列邊界：優先用 PDF 真實水平表格格線 / 列色塊邊緣，無格線時改用留白間距
