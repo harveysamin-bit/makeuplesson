@@ -3104,22 +3104,34 @@ async function fetchSummary() {
   return await req.loadJSON();
 }
 
-function addPill(stack, text, bgColor, textColor) {
+function addPill(stack, text, bgColor, textColor, isSmall) {
   const pill = stack.addStack();
   pill.backgroundColor = bgColor;
-  pill.cornerRadius = 8;
-  pill.setPadding(3, 7, 3, 7);
+  pill.cornerRadius = 7;
+  pill.setPadding(3, isSmall ? 5 : 7, 3, isSmall ? 5 : 7);
   const t = pill.addText(text);
-  t.font = Font.boldSystemFont(11);
+  t.font = Font.boldSystemFont(isSmall ? 10 : 11);
   t.textColor = textColor;
   t.lineLimit = 1;
+  t.minimumScaleFactor = 0.72;
+}
+
+function formatCompactDate(iso) {
+  if (!iso) return "";
+  const p = iso.split("-");
+  if (p.length !== 3) return iso;
+  const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  const w = ["日", "一", "二", "三", "四", "五", "六"];
+  return Number(p[1]) + "/" + Number(p[2]) + "(" + w[d.getDay()] + ")";
 }
 
 async function createWidget() {
   const w = new ListWidget();
   w.url = APP_URL;
   w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
-  w.setPadding(14, 15, 14, 15);
+  const family = config.widgetFamily || "medium";
+  const isSmall = family === "small";
+  w.setPadding(isSmall ? 11 : 14, isSmall ? 11 : 15, isSmall ? 11 : 14, isSmall ? 11 : 15);
   w.backgroundColor = Color.dynamic(new Color("#ffffff"), new Color("#0f172a"));
 
   const textPrimary = Color.dynamic(new Color("#0f172a"), new Color("#f8fafc"));
@@ -3132,29 +3144,31 @@ async function createWidget() {
   const brandBg = Color.dynamic(new Color("#eef2ff"), new Color("#1e1b4b"));
   const brandText = Color.dynamic(new Color("#4338ca"), new Color("#a5b4fc"));
 
-  const family = config.widgetFamily || "medium";
-  const isSmall = family === "small";
   const maxRows = family === "large" ? 9 : isSmall ? 2 : 4;
   const today = getTodayISO();
 
-  // 頂部標題列
+  // 頂部標題列（小尺寸單行不換行）
   const hdr = w.addStack();
   hdr.centerAlignContent();
   const title = hdr.addText("📋 補課追蹤");
-  title.font = Font.boldSystemFont(isSmall ? 13 : 14);
+  title.font = Font.boldSystemFont(isSmall ? 12 : 14);
   title.textColor = textPrimary;
-  hdr.addSpacer();
-  const dateLbl = hdr.addText(formatShortDate(today));
-  dateLbl.font = Font.semiboldSystemFont(11);
+  title.lineLimit = 1;
+  title.minimumScaleFactor = 0.78;
+  hdr.addSpacer(4);
+  const dateLbl = hdr.addText(isSmall ? formatCompactDate(today) : formatShortDate(today));
+  dateLbl.font = Font.semiboldSystemFont(isSmall ? 10 : 11);
   dateLbl.textColor = textMuted;
-  w.addSpacer(8);
+  dateLbl.lineLimit = 1;
+  dateLbl.minimumScaleFactor = 0.8;
+  w.addSpacer(isSmall ? 6 : 8);
 
   let data = null;
   try {
     data = await fetchSummary();
   } catch (err) {
     const errTxt = w.addText("⚠️ 無法連線至雲端，請稍後重試");
-    errTxt.font = Font.systemFont(12);
+    errTxt.font = Font.systemFont(11);
     errTxt.textColor = roseText;
     return w;
   }
@@ -3182,56 +3196,59 @@ async function createWidget() {
       return String(a.makeupTime || "99:99").localeCompare(String(b.makeupTime || "99:99"));
     });
 
-  // 統計膠囊列
+  // 統計膠囊列（小尺寸自動精簡間距，兩位數也不截斷）
   const stats = w.addStack();
-  stats.spacing = 6;
-  addPill(stats, "🔴 待約 " + pendingCount, roseBg, roseText);
-  addPill(stats, "🟡 已約 " + scheduledCount, amberBg, amberText);
+  stats.spacing = isSmall ? 4 : 6;
+  addPill(stats, (isSmall ? "🔴待約 " : "🔴 待約 ") + pendingCount, roseBg, roseText, isSmall);
+  addPill(stats, (isSmall ? "🟡已約 " : "🟡 已約 ") + scheduledCount, amberBg, amberText, isSmall);
   if (!isSmall) {
-    addPill(stats, "📅 今日 " + todayList.length, brandBg, brandText);
+    addPill(stats, "📅 今日 " + todayList.length, brandBg, brandText, false);
   }
-  w.addSpacer(8);
+  w.addSpacer(isSmall ? 6 : 8);
 
   // 分隔線
   const line = w.addStack();
   line.backgroundColor = dividerColor;
   line.size = new Size(0, 1);
-  w.addSpacer(7);
+  w.addSpacer(isSmall ? 6 : 7);
 
   // 今日補課名單
-  const secTitle = w.addText("今日補課名單（" + todayList.length + "）");
-  secTitle.font = Font.boldSystemFont(11);
+  const secTitle = w.addText("今日補課名單 (" + todayList.length + ")");
+  secTitle.font = Font.boldSystemFont(isSmall ? 10 : 11);
   secTitle.textColor = textMuted;
+  secTitle.lineLimit = 1;
   w.addSpacer(4);
 
   if (todayList.length === 0) {
     const ok = w.addText("✨ 今日無排定補課");
-    ok.font = Font.semiboldSystemFont(12);
+    ok.font = Font.semiboldSystemFont(isSmall ? 11 : 12);
     ok.textColor = textPrimary;
+    ok.lineLimit = 1;
+    ok.minimumScaleFactor = 0.85;
 
-    if (!isSmall) {
-      const upcoming = records
-        .filter(r => r.status === "scheduled" && r.makeupDate && r.makeupDate > today)
-        .sort((a, b) => String(a.makeupDate).localeCompare(String(b.makeupDate)))
-        .slice(0, 2);
-      if (upcoming.length) {
-        w.addSpacer(4);
-        const upText = upcoming.map(r => formatShortDate(r.makeupDate) + " " + r.student).join("、");
-        const up = w.addText("近期：" + upText);
-        up.font = Font.systemFont(11);
-        up.textColor = textMuted;
-        up.lineLimit = 1;
-      }
+    const otherScheduled = records
+      .filter(r => r.status === "scheduled" && r.makeupDate !== today)
+      .sort((a, b) => String(a.makeupDate || "9999-99-99").localeCompare(String(b.makeupDate || "9999-99-99")))
+      .slice(0, isSmall ? 1 : 2);
+    if (otherScheduled.length) {
+      w.addSpacer(4);
+      const upText = otherScheduled.map(r => (r.makeupDate ? formatCompactDate(r.makeupDate) + " " : "已約 ") + r.student).join("、");
+      const up = w.addText("近期：" + upText);
+      up.font = Font.systemFont(isSmall ? 10 : 11);
+      up.textColor = amberText;
+      up.lineLimit = 1;
+      up.minimumScaleFactor = 0.8;
     }
   } else {
     todayList.slice(0, maxRows).forEach((r, idx) => {
-      if (idx > 0) w.addSpacer(4);
+      if (idx > 0) w.addSpacer(isSmall ? 3 : 4);
       const row = w.addStack();
       row.centerAlignContent();
       const nameTxt = row.addText(String(r.student || ""));
-      nameTxt.font = Font.boldSystemFont(isSmall ? 12 : 13);
+      nameTxt.font = Font.boldSystemFont(isSmall ? 11 : 13);
       nameTxt.textColor = textPrimary;
       nameTxt.lineLimit = 1;
+      nameTxt.minimumScaleFactor = 0.8;
 
       if (!isSmall) {
         const meta = [classMap[r.classId] || r.className, r.lesson].filter(Boolean).join(" ");
@@ -3244,12 +3261,13 @@ async function createWidget() {
         }
       }
 
-      row.addSpacer();
+      row.addSpacer(4);
       const timeStr = [r.makeupSlot, r.makeupTime].filter(Boolean).join(" ") || "今日";
       const timeTxt = row.addText(timeStr);
-      timeTxt.font = Font.boldSystemFont(11);
+      timeTxt.font = Font.boldSystemFont(isSmall ? 10 : 11);
       timeTxt.textColor = amberText;
       timeTxt.lineLimit = 1;
+      timeTxt.minimumScaleFactor = 0.8;
     });
 
     if (todayList.length > maxRows) {
