@@ -1,0 +1,23 @@
+{
+  "name": "學生請假與補課進度追蹤（級數課綱版）",
+  "short_name": "補課追蹤",
+  "description": "同級數共用課綱・學生請假與補課進度追蹤工具",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>學生請假與補課進度追蹤（級數課綱版）</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="補課追蹤" />
+  <meta name="theme-color" content="#4f46e5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="./apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -341,6 +349,66 @@
         <div id="sync-error-detail" class="hidden text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl p-2.5"></div>
       </div>
 
+      <!-- iOS 桌面小工具（Scriptable）與主畫面全螢幕 App -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold">📱 iOS 桌面小工具（Scriptable）與主畫面 App</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">在 iPhone 桌面即時顯示「🔴 待約、🟡 已約、📅 當天補課名單」，點擊直接開啟此網頁。</p>
+          </div>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">支援深淺色・免費</span>
+        </div>
+
+        <!-- 小工具即時預覽 -->
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold text-slate-600 dark:text-slate-300">桌面小工具即時預覽（中尺寸示意）</div>
+          <div id="ios-widget-preview" class="max-w-md rounded-3xl p-4 bg-gradient-to-br from-slate-900 to-slate-800 dark:from-slate-800 dark:to-slate-950 text-white shadow-md border border-slate-700/80 space-y-2.5"></div>
+        </div>
+
+        <!-- 步驟 1：專屬安全金鑰與 Supabase SQL -->
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700 dark:text-slate-200">步驟 1：開通 Supabase 唯讀讀取（僅需執行一次 SQL）</span>
+            <button type="button" onclick="regenerateWidgetToken()" class="text-[11px] font-semibold text-slate-500 hover:text-brand-600 dark:hover:text-brand-400">🔄 重新產生金鑰</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="text-slate-500 dark:text-slate-400 shrink-0">專屬金鑰：</span>
+            <code id="ios-widget-token-display" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[11px] text-brand-700 dark:text-brand-300 break-all"></code>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="copyWidgetSupabaseSql()" class="min-h-[36px] px-3 rounded-xl bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold">📋 複製 Supabase SQL</button>
+            <button type="button" onclick="testIosWidgetConnection()" class="min-h-[36px] px-3 rounded-xl border border-brand-300 dark:border-brand-700 bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 text-xs font-semibold">🔌 測試小工具連線</button>
+          </div>
+          <div id="ios-widget-test-status" class="hidden text-xs rounded-lg px-2.5 py-1.5"></div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">
+            請先登入上方 Google 雲端並按一次「立即備份至雲端」，再到 Supabase 後台 <b>SQL Editor</b> 貼上執行上述 SQL（只需做一次）。
+          </p>
+        </div>
+
+        <!-- 步驟 2：一鍵取得 Scriptable 腳本 -->
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
+          <div class="text-xs font-bold text-slate-700 dark:text-slate-200">步驟 2：複製或下載 iPhone Scriptable 腳本</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-slate-500 dark:text-slate-400 shrink-0">點擊小工具開啟網址</span>
+            <input type="url" id="ios-widget-app-url" oninput="this.dataset.userEdited='1'" value="https://harveysamin-bit.github.io/makeuplesson/" class="flex-1 min-w-[200px] h-[36px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 text-xs font-mono" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="copyScriptableWidgetCode()" class="min-h-[38px] px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">📋 一鍵複製 Scriptable 腳本</button>
+            <button type="button" onclick="downloadScriptableWidgetCode()" class="min-h-[38px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">⬇️ 下載 .js 檔</button>
+          </div>
+          <ol class="text-[11px] text-slate-500 dark:text-slate-400 list-decimal pl-4 space-y-1">
+            <li>在 iPhone App Store 安裝免費的 <b>Scriptable</b> App。</li>
+            <li>開啟 Scriptable 點右上角 <b>＋</b>，貼上剛剛複製的腳本並命名為「<b>補課追蹤</b>」。</li>
+            <li>回到 iPhone 桌面長按空白處 → 點 <b>＋</b> → 搜尋 <b>Scriptable</b> → 選「<b>中尺寸</b>」（或小／大尺寸）加入 → 長按小工具點「編輯小工具」→ Script 選「<b>補課追蹤</b>」。</li>
+          </ol>
+        </div>
+
+        <!-- 主畫面全螢幕 App（PWA）說明 -->
+        <div class="text-xs text-slate-500 dark:text-slate-400 bg-brand-50/60 dark:bg-brand-950/30 border border-brand-200/70 dark:border-brand-800/60 rounded-xl px-3 py-2.5">
+          💡 <b>iPhone 主畫面全螢幕 App 圖示</b>：已內建專屬高畫質圖示與全螢幕設定，用 iPhone Safari 開啟網頁後點底部「分享」→「<b>加入主畫面</b>」即可像原生 App 一樣啟動。
+        </div>
+      </div>
+
       <!-- 備份與重設 -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
         <h3 class="text-sm font-bold">備份與重設</h3>
@@ -455,7 +523,8 @@
         levels: Array.isArray(raw.levels) && raw.levels.length ? raw.levels.map(String) : ['TEPI01', 'TEPI02', 'TEPI06', 'TEPI10', 'TEPI22', 'RS02'],
         classes: [],
         syllabi: {},
-        records: []
+        records: [],
+        widgetToken: String(raw.widgetToken || '').trim()
       };
 
       // classes: 支援 [{ id, name }] 或字串陣列
@@ -2799,6 +2868,429 @@
           </div>
         </div>
       `).join('');
+
+      renderIosWidgetPanel();
+    }
+
+    // ==================== iOS 桌面小工具（Scriptable）產生器 ====================
+    function generateRandomWidgetToken() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+      let out = 'mkw_';
+      if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+        const arr = new Uint8Array(28);
+        window.crypto.getRandomValues(arr);
+        arr.forEach(n => { out += chars[n % chars.length]; });
+      } else {
+        for (let i = 0; i < 28; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return out;
+    }
+
+    function ensureWidgetToken() {
+      if (!appData.widgetToken || appData.widgetToken.length < 20) {
+        appData.widgetToken = generateRandomWidgetToken();
+        saveData();
+      }
+      return appData.widgetToken;
+    }
+
+    function regenerateWidgetToken() {
+      openConfirmModal(
+        '重新產生小工具金鑰',
+        '重新產生後，舊的 iPhone Scriptable 腳本將無法再讀取資料，需要重新貼上新腳本。確定要重設嗎？',
+        () => {
+          appData.widgetToken = generateRandomWidgetToken();
+          saveData();
+          renderIosWidgetPanel();
+          showToast('已產生新金鑰（請記得更新 Scriptable 腳本）');
+        }
+      );
+    }
+
+    function getDefaultWidgetAppUrl() {
+      const loc = window.location;
+      if (loc && loc.protocol.startsWith('http') && !/^(localhost|127\.0\.0\.1)$/i.test(loc.hostname)) {
+        return loc.origin + loc.pathname;
+      }
+      return 'https://harveysamin-bit.github.io/makeuplesson/';
+    }
+
+    function renderIosWidgetPanel() {
+      const tokenEl = document.getElementById('ios-widget-token-display');
+      const previewEl = document.getElementById('ios-widget-preview');
+      const urlInput = document.getElementById('ios-widget-app-url');
+      if (!tokenEl || !previewEl) return;
+
+      const token = ensureWidgetToken();
+      tokenEl.textContent = token;
+      if (urlInput && !urlInput.dataset.userEdited) {
+        urlInput.value = getDefaultWidgetAppUrl();
+      }
+
+      const today = getTodayISO();
+      const records = appData.records || [];
+      const pendingCount = records.filter(r => r.status === 'pending').length;
+      const scheduledCount = records.filter(r => r.status === 'scheduled').length;
+      const slotOrder = { '課前': 0, '課後': 1, '': 2 };
+      const todayList = records
+        .filter(r => r.status === 'scheduled' && r.makeupDate === today)
+        .sort((a, b) => {
+          const sa = slotOrder[a.makeupSlot || ''] ?? 2;
+          const sb = slotOrder[b.makeupSlot || ''] ?? 2;
+          if (sa !== sb) return sa - sb;
+          const ta = a.makeupTime || '99:99';
+          const tb = b.makeupTime || '99:99';
+          if (ta !== tb) return ta.localeCompare(tb);
+          return a.student.localeCompare(b.student, 'zh-Hant');
+        });
+
+      const nextUpcoming = records
+        .filter(r => r.status === 'scheduled' && r.makeupDate && r.makeupDate > today)
+        .sort((a, b) => (a.makeupDate || '').localeCompare(b.makeupDate || ''))
+        .slice(0, 2);
+
+      previewEl.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 text-xs font-extrabold tracking-tight">
+            <span>📋</span><span>補課追蹤</span>
+          </div>
+          <span class="text-[11px] font-semibold text-slate-400">${escapeHtml(formatShortDateWithWeekday(today))}</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+          <span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30">🔴 待約 ${pendingCount}</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">🟡 已約 ${scheduledCount}</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/25 text-indigo-200 border border-indigo-400/30">📅 今日 ${todayList.length}</span>
+        </div>
+
+        <div class="pt-1.5 border-t border-slate-700/80 space-y-1.5">
+          <div class="text-[11px] font-bold text-slate-400">📅 今日補課名單</div>
+          ${todayList.length ? todayList.slice(0, 4).map(r => {
+            const cls = getClassById(r.classId);
+            const clsName = cls ? cls.name : r.className;
+            const timeLabel = [r.makeupSlot, r.makeupTime].filter(Boolean).join(' ') || '已約今日';
+            return `
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-extrabold text-white truncate">${escapeHtml(r.student)}</span>
+                  <span class="text-[11px] text-slate-400 truncate">${escapeHtml([clsName, r.lesson].filter(Boolean).join(' '))}</span>
+                </div>
+                <span class="text-[11px] font-bold text-amber-300 shrink-0">${escapeHtml(timeLabel)}</span>
+              </div>
+            `;
+          }).join('') + (todayList.length > 4 ? `<div class="text-[11px] text-slate-400">+ 還有 ${todayList.length - 4} 位學生...</div>` : '')
+          : `<div class="text-xs text-slate-300">✨ 今日無排定補課</div>` + (nextUpcoming.length ? `<div class="text-[11px] text-slate-400">近期：${nextUpcoming.map(r => `${formatShortDateWithWeekday(r.makeupDate)} ${escapeHtml(r.student)}`).join('、')}</div>` : '')}
+        </div>
+      `;
+    }
+
+    function getWidgetSupabaseSql() {
+      return `create or replace function public.get_makeup_widget_summary(p_token text)
+returns jsonb
+language sql
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'updated_at', updated_at,
+    'classes', coalesce(payload->'classes', '[]'::jsonb),
+    'records', coalesce(payload->'records', '[]'::jsonb)
+  )
+  from public.user_app_data
+  where payload->>'widgetToken' = p_token
+    and length(coalesce(p_token, '')) >= 20
+  limit 1;
+$$;
+
+grant execute on function public.get_makeup_widget_summary(text) to anon, authenticated;`;
+    }
+
+    function copyWidgetSupabaseSql() {
+      navigator.clipboard.writeText(getWidgetSupabaseSql()).then(() => {
+        showToast('已複製 Supabase SQL，請貼到 SQL Editor 執行');
+      }).catch(() => showToast('複製失敗，請手動選取', '!'));
+    }
+
+    async function testIosWidgetConnection() {
+      const box = document.getElementById('ios-widget-test-status');
+      const token = ensureWidgetToken();
+      if (box) {
+        box.className = 'text-xs rounded-lg px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+        box.textContent = '正在測試 Supabase 小工具連線...';
+        box.classList.remove('hidden');
+      }
+      try {
+        const res = await fetch(`${DEFAULT_SUPABASE_URL}/rest/v1/rpc/get_makeup_widget_summary`, {
+          method: 'POST',
+          headers: {
+            'apikey': DEFAULT_SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${DEFAULT_SUPABASE_ANON_KEY}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ p_token: token })
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          if (box) {
+            box.className = 'text-xs rounded-lg px-2.5 py-1.5 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800';
+            box.textContent = res.status === 404
+              ? '尚未建立 Supabase 函數：請先點「複製 Supabase SQL」到 Supabase SQL Editor 執行一次。'
+              : `連線失敗 (${res.status})：${errText.slice(0, 120)}`;
+          }
+          return;
+        }
+        const data = await res.json();
+        if (!data) {
+          if (box) {
+            box.className = 'text-xs rounded-lg px-2.5 py-1.5 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800';
+            box.textContent = 'SQL 已開通，但雲端尚未同步到這組金鑰：請先登入 Google 雲端並點「立即備份至雲端」後再測一次。';
+          }
+          return;
+        }
+        const recs = Array.isArray(data.records) ? data.records : [];
+        const pending = recs.filter(r => r.status === 'pending').length;
+        const scheduled = recs.filter(r => r.status === 'scheduled').length;
+        const today = getTodayISO();
+        const todayCnt = recs.filter(r => r.status === 'scheduled' && r.makeupDate === today).length;
+        if (box) {
+          box.className = 'text-xs rounded-lg px-2.5 py-1.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold';
+          box.textContent = `✅ 連線成功！雲端讀取到：待約 ${pending} 人、已約 ${scheduled} 人、今日補課 ${todayCnt} 人。`;
+        }
+      } catch (e) {
+        if (box) {
+          box.className = 'text-xs rounded-lg px-2.5 py-1.5 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800';
+          box.textContent = '網路錯誤：' + e.message;
+        }
+      }
+    }
+
+    function buildScriptableWidgetCode() {
+      const token = ensureWidgetToken();
+      const appUrl = (document.getElementById('ios-widget-app-url')?.value || getDefaultWidgetAppUrl()).trim();
+      return `// 學生請假與補課進度追蹤 - iOS Scriptable 桌面小工具
+// 顯示：待約人數、已約人數、當天補課名單（點擊直接開啟網頁）
+const SUPABASE_URL = ${JSON.stringify(DEFAULT_SUPABASE_URL)};
+const SUPABASE_ANON_KEY = ${JSON.stringify(DEFAULT_SUPABASE_ANON_KEY)};
+const WIDGET_TOKEN = ${JSON.stringify(token)};
+const APP_URL = ${JSON.stringify(appUrl)};
+
+function getTodayISO() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return y + "-" + m + "-" + day;
+}
+
+function formatShortDate(iso) {
+  if (!iso) return "";
+  const p = iso.split("-");
+  if (p.length !== 3) return iso;
+  const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  const w = ["日", "一", "二", "三", "四", "五", "六"];
+  return p[1] + "/" + p[2] + " (" + w[d.getDay()] + ")";
+}
+
+async function fetchSummary() {
+  const req = new Request(SUPABASE_URL + "/rest/v1/rpc/get_makeup_widget_summary");
+  req.method = "POST";
+  req.headers = {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: "Bearer " + SUPABASE_ANON_KEY,
+    "Content-Type": "application/json"
+  };
+  req.body = JSON.stringify({ p_token: WIDGET_TOKEN });
+  req.timeoutInterval = 12;
+  return await req.loadJSON();
+}
+
+function addPill(stack, text, bgColor, textColor) {
+  const pill = stack.addStack();
+  pill.backgroundColor = bgColor;
+  pill.cornerRadius = 8;
+  pill.setPadding(3, 7, 3, 7);
+  const t = pill.addText(text);
+  t.font = Font.boldSystemFont(11);
+  t.textColor = textColor;
+  t.lineLimit = 1;
+}
+
+async function createWidget() {
+  const w = new ListWidget();
+  w.url = APP_URL;
+  w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+  w.setPadding(14, 15, 14, 15);
+  w.backgroundColor = Color.dynamic(new Color("#ffffff"), new Color("#0f172a"));
+
+  const textPrimary = Color.dynamic(new Color("#0f172a"), new Color("#f8fafc"));
+  const textMuted = Color.dynamic(new Color("#64748b"), new Color("#94a3b8"));
+  const dividerColor = Color.dynamic(new Color("#e2e8f0"), new Color("#1e293b"));
+  const roseBg = Color.dynamic(new Color("#fff1f2"), new Color("#4c0519"));
+  const roseText = Color.dynamic(new Color("#be123c"), new Color("#fda4af"));
+  const amberBg = Color.dynamic(new Color("#fffbeb"), new Color("#451a03"));
+  const amberText = Color.dynamic(new Color("#b45309"), new Color("#fcd34d"));
+  const brandBg = Color.dynamic(new Color("#eef2ff"), new Color("#1e1b4b"));
+  const brandText = Color.dynamic(new Color("#4338ca"), new Color("#a5b4fc"));
+
+  const family = config.widgetFamily || "medium";
+  const isSmall = family === "small";
+  const maxRows = family === "large" ? 9 : isSmall ? 2 : 4;
+  const today = getTodayISO();
+
+  // 頂部標題列
+  const hdr = w.addStack();
+  hdr.centerAlignContent();
+  const title = hdr.addText("📋 補課追蹤");
+  title.font = Font.boldSystemFont(isSmall ? 13 : 14);
+  title.textColor = textPrimary;
+  hdr.addSpacer();
+  const dateLbl = hdr.addText(formatShortDate(today));
+  dateLbl.font = Font.semiboldSystemFont(11);
+  dateLbl.textColor = textMuted;
+  w.addSpacer(8);
+
+  let data = null;
+  try {
+    data = await fetchSummary();
+  } catch (err) {
+    const errTxt = w.addText("⚠️ 無法連線至雲端，請稍後重試");
+    errTxt.font = Font.systemFont(12);
+    errTxt.textColor = roseText;
+    return w;
+  }
+
+  if (!data || !Array.isArray(data.records)) {
+    const emptyTxt = w.addText("⚠️ 尚未同步雲端資料，請先在網頁備份至雲端並執行 SQL");
+    emptyTxt.font = Font.systemFont(11);
+    emptyTxt.textColor = amberText;
+    return w;
+  }
+
+  const classMap = {};
+  (data.classes || []).forEach(c => { classMap[c.id] = c.name; });
+  const records = data.records || [];
+  const pendingCount = records.filter(r => r.status === "pending").length;
+  const scheduledCount = records.filter(r => r.status === "scheduled").length;
+
+  const slotOrder = { "課前": 0, "課後": 1, "": 2 };
+  const todayList = records
+    .filter(r => r.status === "scheduled" && r.makeupDate === today)
+    .sort((a, b) => {
+      const sa = slotOrder[a.makeupSlot || ""] ?? 2;
+      const sb = slotOrder[b.makeupSlot || ""] ?? 2;
+      if (sa !== sb) return sa - sb;
+      return String(a.makeupTime || "99:99").localeCompare(String(b.makeupTime || "99:99"));
+    });
+
+  // 統計膠囊列
+  const stats = w.addStack();
+  stats.spacing = 6;
+  addPill(stats, "🔴 待約 " + pendingCount, roseBg, roseText);
+  addPill(stats, "🟡 已約 " + scheduledCount, amberBg, amberText);
+  if (!isSmall) {
+    addPill(stats, "📅 今日 " + todayList.length, brandBg, brandText);
+  }
+  w.addSpacer(8);
+
+  // 分隔線
+  const line = w.addStack();
+  line.backgroundColor = dividerColor;
+  line.size = new Size(0, 1);
+  w.addSpacer(7);
+
+  // 今日補課名單
+  const secTitle = w.addText("今日補課名單（" + todayList.length + "）");
+  secTitle.font = Font.boldSystemFont(11);
+  secTitle.textColor = textMuted;
+  w.addSpacer(4);
+
+  if (todayList.length === 0) {
+    const ok = w.addText("✨ 今日無排定補課");
+    ok.font = Font.semiboldSystemFont(12);
+    ok.textColor = textPrimary;
+
+    if (!isSmall) {
+      const upcoming = records
+        .filter(r => r.status === "scheduled" && r.makeupDate && r.makeupDate > today)
+        .sort((a, b) => String(a.makeupDate).localeCompare(String(b.makeupDate)))
+        .slice(0, 2);
+      if (upcoming.length) {
+        w.addSpacer(4);
+        const upText = upcoming.map(r => formatShortDate(r.makeupDate) + " " + r.student).join("、");
+        const up = w.addText("近期：" + upText);
+        up.font = Font.systemFont(11);
+        up.textColor = textMuted;
+        up.lineLimit = 1;
+      }
+    }
+  } else {
+    todayList.slice(0, maxRows).forEach((r, idx) => {
+      if (idx > 0) w.addSpacer(4);
+      const row = w.addStack();
+      row.centerAlignContent();
+      const nameTxt = row.addText(String(r.student || ""));
+      nameTxt.font = Font.boldSystemFont(isSmall ? 12 : 13);
+      nameTxt.textColor = textPrimary;
+      nameTxt.lineLimit = 1;
+
+      if (!isSmall) {
+        const meta = [classMap[r.classId] || r.className, r.lesson].filter(Boolean).join(" ");
+        if (meta) {
+          row.addSpacer(6);
+          const metaTxt = row.addText(meta);
+          metaTxt.font = Font.systemFont(11);
+          metaTxt.textColor = textMuted;
+          metaTxt.lineLimit = 1;
+        }
+      }
+
+      row.addSpacer();
+      const timeStr = [r.makeupSlot, r.makeupTime].filter(Boolean).join(" ") || "今日";
+      const timeTxt = row.addText(timeStr);
+      timeTxt.font = Font.boldSystemFont(11);
+      timeTxt.textColor = amberText;
+      timeTxt.lineLimit = 1;
+    });
+
+    if (todayList.length > maxRows) {
+      w.addSpacer(3);
+      const more = w.addText("+ 還有 " + (todayList.length - maxRows) + " 位學生...");
+      more.font = Font.systemFont(10);
+      more.textColor = textMuted;
+    }
+  }
+
+  w.addSpacer();
+  return w;
+}
+
+const widget = await createWidget();
+if (config.runsInWidget) {
+  Script.setWidget(widget);
+} else {
+  await widget.presentMedium();
+}
+Script.complete();
+`;
+    }
+
+    function copyScriptableWidgetCode() {
+      const code = buildScriptableWidgetCode();
+      navigator.clipboard.writeText(code).then(() => {
+        showToast('已複製 Scriptable 小工具腳本！請貼到 iPhone Scriptable');
+      }).catch(() => showToast('複製失敗，請改按「下載 .js 檔」', '!'));
+    }
+
+    function downloadScriptableWidgetCode() {
+      const code = buildScriptableWidgetCode();
+      const blob = new Blob([code], { type: 'application/javascript;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '補課追蹤小工具.js';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已下載 補課追蹤小工具.js');
     }
 
     function addNewClass() {
