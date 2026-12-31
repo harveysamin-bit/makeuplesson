@@ -1831,85 +1831,130 @@
       });
     }
 
+    // 共用：從 Class Texts（與選填的合併左欄文字、頁面表頭上下文）抽取核心教材與特殊堂次標記
+    function extractClassTextsOnly(blockText, fallbackFullRowText = '', pageCtx = {}) {
+      const materials = {};
+      let note = '';
+
+      const normalizeBlock = (raw) => String(raw || '')
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[\u201C\u201D]/g, '"')
+        .replace(/[\u2013\u2014]/g, '-')
+        .replace(/\bS\s+B\s*[:：]/gi, 'SB:')
+        .replace(/\bSS\s+B\s*[:：]/gi, 'SSB:')
+        .replace(/\bP\s*F\s*\+\s*[:：]/gi, 'PF+:')
+        .replace(/\bP\s*F\s*[:：]/gi, 'PF:')
+        .replace(/\bF\s*P\s*(\d)\s*[:：]/gi, 'FP$1:')
+        .replace(/\(\s*U\s*(\d+)\s*\)/gi, 'U$1')
+        .replace(/\bU\s+(\d+)\b/gi, 'U$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const clean = normalizeBlock(blockText);
+      const cleanFallback = normalizeBlock(fallbackFullRowText || blockText);
+
+      // 截斷 Notes / Homework / Spelling 常見開頭（在純文字貼上模式避免抓到右欄雜訊）
+      const cutMatch = clean.match(/\b(1\.\s*Today's Lesson Planning|Today's Lesson Planning|Set\s+\d+\s*-\s*\d+|Test\s+\d+\s*-\s*\d+|MyET\s*:|WB\s*:|WB\s+Pages?\s+\d+|WWS\s*:)/i);
+      const classBlock = cutMatch ? clean.slice(0, cutMatch.index).trim() : clean;
+
+      // 1) SB (Student Book)
+      const sbPages = [...classBlock.matchAll(/\bSB\s+Pages?\s+(\d+(?:\s*(?:-|and)\s*\d+)?)\s*(Vocabulary|Listening|Grammar|Speaking|Reading|Writing|Review)?/gi)];
+      if (sbPages.length) {
+        const prefixUnit = pageCtx.unit ? `${pageCtx.unit} ` : '';
+        materials.SB = prefixUnit + sbPages
+          .map(m => `P.${m[1].replace(/\s+/g, ' ').trim()}${m[2] ? ' ' + m[2] : ''}`)
+          .join(', ');
+      } else {
+        // 通用擷取所有 SB: 區段直到下一個教材前綴（相容各種課程字眼與 PDF 字元分段）
+        const sbColonMatches = [...classBlock.matchAll(/\bSB\s*[:：]\s*([^|;\n]{1,120}?)(?=\s+(?:SB\s*[:：]|SSB\s*[:：]|FP[1-4]\s*[:：]|PF\+?\s*[:：]|Reader\s*[:：]|WB\s*[:：]|MyET\s*[:：]|WWS\s*[:：]|1\.\s*Today|$)|$)/gi)];
+        const sbParts = [];
+        let hasWritingWs = false;
+        sbColonMatches.forEach(m => {
+          const val = m[1].replace(/[()]/g, '').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim();
+          if (/^Set\s*up\s*the\s*Writing\s*Worksheet$/i.test(val)) {
+            hasWritingWs = true;
+          } else if (val && !sbParts.includes(val)) {
+            sbParts.push(val);
+          }
+        });
+        if (sbParts.length) materials.SB = sbParts.join(', ');
+        if (hasWritingWs) materials.Writing = 'Writing Worksheet';
+      }
+
+      // 2) Phonics：FP1 / FP2 / FP3 / FP4
+      const fpMatch = classBlock.match(/\b(FP[1-4])\s*[:：]\s*([^|;\n]{2,90}?)(?=\s+(?:SB\s*[:：]|SSB\s*[:：]|PF\+?\s*[:：]|Reader\s*[:：]|RR\b|TBWWM\b|WB\s*[:：]|MyET\s*[:：]|1\.\s*Today|$))/i);
+      if (fpMatch) {
+        materials.Phonics = fpMatch[2].trim();
+      }
+
+      // 3) Reader / Pathfinder：PF / PF+ / RR / TBWWM / Chapter X / 通用 Reader: 活動（如 Before/After Reading activities）
+      const pfMatch = classBlock.match(/\b(PF\+?)\s*[:：]?\s*(Story\s*\d+\s*p?\d*(?:\s*-\s*\d+)?)/i);
+      const rrMatch = classBlock.match(/\b(RR|TBWWM)\s*(p\d+(?:\s*-\s*\d+)?|review the whole story|the whole story)/i);
+      const chapMatch = [...classBlock.matchAll(/\b(Chapters?\s*\d+(?:\s*\+\s*\d+)?)/gi)];
+      const genericReaderMatch = classBlock.match(/\bReader\s*[:：]\s*([^|;\n]{2,120}?)(?=\s+(?:SB\s*[:：]|SB\s+Page|SSB\s*[:：]|FP[1-4]\s*[:：]|WB\s*[:：]|WB\s+Page|MyET\s*[:：]|Test\s*:|Set\s*:|$)|$)/i);
+      if (pfMatch) {
+        materials.Reader = `${pfMatch[1]} ${pfMatch[2].replace(/\s*-\s*/g, '-')}`.trim();
+      } else if (rrMatch) {
+        materials.Reader = `${rrMatch[1]} ${rrMatch[2].replace(/\s*-\s*/g, '-')}`.trim();
+      } else if (chapMatch.length) {
+        materials.Reader = [...new Set(chapMatch.map(m => m[1]))].join(', ');
+      } else if (genericReaderMatch) {
+        const readerVal = genericReaderMatch[1]
+          .replace(/p\.\s*(\d+)\s*-\s*(\d+)/gi, 'p.$1-$2')
+          .replace(/p\.\s*(\d+)/gi, 'p.$1')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (readerVal) materials.Reader = readerVal;
+      }
+
+      // 4) SSB (Super Skills Book)
+      const ssbMatch = classBlock.match(/\bSSB\s*[:：]\s*(Unit\s*\d+|U\d+)/i);
+      if (ssbMatch) {
+        materials.SSB = ssbMatch[1].replace(/\s+/g, ' ').trim();
+      }
+
+      // 5) 特殊堂次標記（期中考、期末考、Review、Presentation Day、Project）
+      const specialSource = (Object.keys(materials).length ? classBlock : cleanFallback);
+      const hdrText = String(pageCtx.headerType || '');
+      const hasExamBody = /\b(?:Before the exam|During the exam|After the exam)\b/i.test(cleanFallback);
+      const midMatch = specialSource.match(/Mid\s*-\s*Term\s*(?:Test|Exam)|Midterm\s*(?:Test|Exam)/i)
+        || (hasExamBody && /Mid\s*-?\s*Term/i.test(hdrText));
+      const finalMatch = specialSource.match(/Final\s*(?:Test|Exam)/i)
+        || (hasExamBody && /Final\s*(?:Test|Exam)/i.test(hdrText));
+      const unitsTestedMatch = specialSource.match(/Units\s*Tested\s*[:：]\s*([A-Za-z0-9\s\-/]+?)(?=\s+Today\s+I\s+will|\s+1\.\s*Today|$)/i);
+
+      if (midMatch && !Object.keys(materials).length) {
+        materials['期中考'] = unitsTestedMatch ? unitsTestedMatch[1].trim() : 'Midterm Exam';
+        note = 'Midterm Exam';
+      } else if (finalMatch && !Object.keys(materials).length) {
+        materials['期末考'] = unitsTestedMatch ? unitsTestedMatch[1].trim() : 'Final Exam';
+        note = 'Final Exam';
+      } else if (/Presentation\s*Day/i.test(specialSource) && !Object.keys(materials).length) {
+        note = 'Presentation Day';
+      } else if (/^Review\b/i.test(classBlock) && !materials.SB) {
+        materials.Review = /Final\s*(?:Test|Exam)/i.test(hdrText) ? 'Final Exam Review' : 'Classwork Review';
+      } else {
+        const proj = classBlock.match(/\bProject\s*\d+/i);
+        if (proj) note = proj[0];
+      }
+
+      return { materials, homeworks: {}, note };
+    }
+
     function parseRawSyllabusLines(text) {
       const rawLines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const parsed = [];
 
       const isNoiseLine = (line) => {
-        if (/Course\s*Guide/i.test(line) && /Page\s*\d+\s*of\s*\d+/i.test(line)) return true;
-        if (/^(Target Language|Class Texts|Homework Texts|Classwork\b|U\s*=\s*unit|HW\s*=\s*Homework|TM\s*=\s*Teacher)/i.test(line)) return true;
-        if (/^(TEPI\d+|TEP\d+|SHANE|ENGLISH SCHOOL|Reader:\s*Red Dog)/i.test(line)) return true;
+        if (/Course\s*Guide/i.test(line)) return true;
+        if (/Page\s*\d+\s*of\s*\d+/i.test(line)) return true;
+        if (/^(Day|Target Language|Class Texts|Homework Texts|Classwork\b|Notes|Spelling|U\s*=\s*unit|A\s*=\s*answer|V\s*=\s*vocabulary|HW\s*=\s*Homework|TM\s*=\s*Teacher|FP[1-4]\s*=\s*New|WWS\s*=\s*|ICQ\s*=\s*)/i.test(line)) return true;
+        if (/^(TEPI\d+|TEP\d+|SHANE|ENGLISH SCHOOL|STEP\s*\d+\s*Student|STEP\s*\d+:?\s*$|Workbook\s*\(WB\)|Super Skills Book|SB Writing|Worksheets\s*\(WWS\)|New Funtastic|Phonics\s*\d|Reader:\s*Rich the|Rabbit\s*\(RR\)|Boy Who Wished|More\s*\(TBWWM\)|Reader:\s*Red Dog)/i.test(line)) return true;
         return false;
       };
 
-      // 只抽取 Day 幾對應的 Class Texts / Classwork，略過 Homework、Spelling、Notes
-      const extractClassTextsOnly = (blockText) => {
-        const materials = {};
-        let note = '';
-
-        // 修正 PDF 偶爾將英文字母或數字拆開的情況
-        const clean = blockText
-          .replace(/\bS\s+B\s*:/gi, 'SB:')
-          .replace(/\bSS\s+B\s*:/gi, 'SSB:')
-          .replace(/\bP\s*F\s*\+\s*:/gi, 'PF+:')
-          .replace(/\bP\s*F\s*:/gi, 'PF:')
-          .replace(/\bF\s*P\s*(\d)\s*:/gi, 'FP$1:')
-          .replace(/\bU\s+(\d+)\b/gi, 'U$1')
-          .replace(/\s+/g, ' ')
-          .trim();
-
-        // 截斷 Notes / Homework / Spelling 常見開頭，避免抓到右欄雜訊
-        const cutMatch = clean.match(/\b(1\.\s*Today's Lesson Planning|Today's Lesson Planning|Set\s+\d+\s*-\s*\d+|Test\s+\d+\s*-\s*\d+|MyET\s*:|WB\s*:|WWS\s*:)/i);
-        const classBlock = cutMatch ? clean.slice(0, cutMatch.index).trim() : clean;
-
-        // 1) TEPI22 風格：SB Page 33 Vocabulary / SB Page 35 Grammar ...
-        const sbPages = [...classBlock.matchAll(/\bSB\s+Page\s+(\d+)\s*(Vocabulary|Listening|Grammar|Speaking|Reading|Writing|Review)?/gi)];
-        if (sbPages.length) {
-          materials.SB = sbPages
-            .map(m => `P.${m[1]}${m[2] ? ' ' + m[2] : ''}`)
-            .join(', ');
-        } else {
-          // 2) TEPI06 / TEPI10 風格：SB: (U11) Vocabulary/Listening / Story Time / Grammar / Project / Review
-          const sbColon = classBlock.match(/\bSB\s*[:：]\s*(\(?U\d+\)?\s*(?:Vocabulary\s*\/?\s*Listening|Story Time|Grammar|Writing|Review|Project\s*\d+|Set up the Writing Worksheet)|Project\s*\d+|Review\s*\d*)/i);
-          if (sbColon) {
-            materials.SB = sbColon[1].replace(/[()]/g, '').replace(/\s*\/\s*/g, '/').trim();
-          }
-        }
-
-        // 3) Phonics：FP2 / FP3
-        const fpMatch = classBlock.match(/\b(FP[23])\s*[:：]\s*([^|;\n]{2,42}?)(?=\s+(?:SB:|SSB:|PF\+?[:]|Reader:|RR\b|TBWWM\b|WB:|MyET:|1\.\s*Today|$))/i);
-        if (fpMatch) {
-          materials.Phonics = fpMatch[2].trim();
-        }
-
-        // 4) Reader / Pathfinder：PF / PF+ / RR / TBWWM / Chapter X
-        const pfMatch = classBlock.match(/\b(PF\+?)\s*[:：]?\s*(Story\s*\d+\s*p?\d*(?:\s*-\s*\d+)?)/i);
-        const rrMatch = classBlock.match(/\b(RR|TBWWM)\s*(p\d+(?:\s*-\s*\d+)?|review the whole story|the whole story)/i);
-        const chapMatch = [...classBlock.matchAll(/\b(Chapters?\s*\d+(?:\s*\+\s*\d+)?)/gi)];
-        if (pfMatch) {
-          materials.Reader = `${pfMatch[1]} ${pfMatch[2].replace(/\s*-\s*/g, '-')}`.trim();
-        } else if (rrMatch) {
-          materials.Reader = `${rrMatch[1]} ${rrMatch[2].replace(/\s*-\s*/g, '-')}`.trim();
-        } else if (chapMatch.length) {
-          materials.Reader = [...new Set(chapMatch.map(m => m[1]))].join(', ');
-        }
-
-        // 5) SSB (Super Skills Book)
-        const ssbMatch = classBlock.match(/\bSSB\s*[:：]\s*(Unit\s*\d+|U\d+)/i);
-        if (ssbMatch) {
-          materials.SSB = ssbMatch[1].replace(/\s+/g, ' ').trim();
-        }
-
-        // 6) 特殊堂次標記
-        if (/Mid\s*-\s*Term\s*(Test|Exam)|Midterm\s*(Test|Exam)/i.test(classBlock)) note = 'Midterm Exam';
-        else if (/Final\s*(Test|Exam)/i.test(classBlock)) note = 'Final Exam';
-        else if (/Presentation\s*Day/i.test(classBlock)) note = 'Presentation Day';
-        else {
-          const proj = classBlock.match(/\bProject\s*\d+/i);
-          if (proj) note = proj[0];
-        }
-
-        return { materials, homeworks: {}, note };
+      const isRowStartContent = (line) => {
+        return /^(Today\s+I\s+will|SB\s*[:：\s]|Mid\s*-\s*Term|Midterm|Final\s*(?:Test|Exam)|Presentation\s*Day|Reader\s*[:：]|Review\b|FP[1-4]\s*[:：])/i.test(String(line || '').trim());
       };
 
       let cur = null;
@@ -1918,7 +1963,7 @@
       const flushCur = () => {
         if (!cur) return;
         const block = curBuffer.join(' ');
-        const extracted = extractClassTextsOnly(block);
+        const extracted = extractClassTextsOnly(block, block);
         if (!Object.keys(extracted.materials).length && !extracted.note) {
           // 保留簡單手動貼上格式相容（如 SB U3 P.24-27）
           curBuffer.forEach(line => {
@@ -1934,12 +1979,17 @@
         curBuffer = [];
       };
 
-      rawLines.forEach(line => {
-        if (isNoiseLine(line)) return;
+      for (let i = 0; i < rawLines.length; i++) {
+        const line = rawLines[i];
+        if (isNoiseLine(line)) continue;
 
-        // 支援「Day 1」、「Lesson 1」或表格最左欄數字開頭（如 "1 Today I will..." / "6 SB Page 41" / "11 Midterm Exam"）
+        // 1) 明確標記「Day 1」、「Lesson 1」、「Class 1」
         const explicitDay = line.match(/^(Day\s*\d+|Lesson\s*\d+|Class\s*\d+)\b[:\s-]*(.*)$/i);
+        // 2) 同行數字開頭（如 "1 Today I will..." / "6 SB Page 41" / "11 Mid-Term Test..."）
         const tableRowDay = !explicitDay && line.match(/^(\d{1,2})\s+(Today I will|SB\b|Mid\s*-\s*Term|Midterm|Final\s*(Test|Exam)|Presentation\s*Day|Reader:|Review\b)/i);
+        // 3) 獨立一行數字（如從 Course Guide PDF 複製貼上的 OCR 文字："1" 下一行是 "Today I will teach:"）
+        const standaloneNum = !explicitDay && !tableRowDay && line.match(/^(\d{1,2})$/);
+        const nextLine = rawLines[i + 1] || '';
 
         if (explicitDay) {
           flushCur();
@@ -1954,13 +2004,298 @@
             cur = { id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), lesson: `Day ${num}`, materials: {}, homeworks: {}, note: '' };
             curBuffer.push(line.slice(tableRowDay[1].length).trim());
           }
+        } else if (standaloneNum && isRowStartContent(nextLine)) {
+          const num = Number(standaloneNum[1]);
+          if (num >= 1 && num <= 32) {
+            flushCur();
+            cur = { id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), lesson: `Day ${num}`, materials: {}, homeworks: {}, note: '' };
+          }
         } else if (cur) {
           curBuffer.push(line);
         }
-      });
+      }
       flushCur();
 
       return parsed;
+    }
+
+    // 2D 表格座標解析器：使用旋轉安全的螢幕座標（x 左→右、y 上→下），專為 Shane Course Guide 等多欄課綱表設計
+    function parsePdfCourseGuidePages(pagesData) {
+      const joinItemsInReadingOrder = (items) => {
+        if (!items || !items.length) return '';
+        const rows = [];
+        items.forEach(it => {
+          let row = rows.find(r => Math.abs(r.y - it.y) <= 4);
+          if (!row) {
+            row = { y: it.y, items: [] };
+            rows.push(row);
+          }
+          row.items.push(it);
+        });
+        rows.sort((a, b) => a.y - b.y); // y 由上到下
+        return rows.map(r => {
+          r.items.sort((a, b) => a.x - b.x);
+          let line = '';
+          let prevRight = null;
+          let prevTrailSpace = false;
+          r.items.forEach(it => {
+            const gap = prevRight == null ? 999 : (it.x - prevRight);
+            if (line && (prevTrailSpace || it.leadSpace || gap > 1.5)) line += ' ';
+            line += it.str;
+            const estW = it.w > 0 ? it.w : (it.str.length * 4.5);
+            prevRight = Math.max(prevRight ?? -Infinity, it.x + estW);
+            prevTrailSpace = Boolean(it.trailSpace);
+          });
+          return line;
+        }).join(' ');
+      };
+
+      // 先將同頁同列極近的字元群合併成邏輯詞段（避免 PDF.js 將 "1"+"0"、"FP3"+":"、"1"+"." 拆開）
+      const mergeRowSegments = (items, maxGap = 4) => {
+        const rows = [];
+        items.forEach(it => {
+          let row = rows.find(r => Math.abs(r.y - it.y) <= 3.5);
+          if (!row) {
+            row = { y: it.y, items: [] };
+            rows.push(row);
+          }
+          row.items.push(it);
+        });
+        const merged = [];
+        rows.forEach(r => {
+          r.items.sort((a, b) => a.x - b.x);
+          let cur = null;
+          r.items.forEach(it => {
+            const w = Math.max(it.w || 0, it.str.length * 4);
+            if (cur && (it.x - cur.right) <= maxGap && (it.x - cur.right) >= -4) {
+              cur.str += (it.x - cur.right > 1.5 ? ' ' : '') + it.str;
+              cur.right = Math.max(cur.right, it.x + w);
+              cur.w = cur.right - cur.x;
+            } else {
+              cur = { x: it.x, y: it.y, w, right: it.x + w, str: it.str };
+              merged.push(cur);
+            }
+          });
+        });
+        return merged;
+      };
+
+      // 先跨頁統計表格各欄位的精確左邊界（X 座標），自動區分「有 Target Language 欄（TEPI10 橫式）」與「雙子欄 Classwork（TEPI22 直式）」
+      const dayHeaderRights = [];
+      const targetXs = [];
+      const classHeaderXs = [];
+      const classBodyXs = [];
+      const subCol2Xs = [];
+      const hwHeaderXs = [];
+      const hwBodyXs = [];
+      const notesHeaderXs = [];
+      const notesBodyXs = [];
+
+      const preparedPages = pagesData.map(pg => ({
+        width: pg.width,
+        height: pg.height,
+        rawItems: pg.items,
+        hLines: pg.hLines || [],
+        segs: mergeRowSegments(pg.items, 4)
+      }));
+
+      preparedPages.forEach(pg => {
+        const dayHdr = pg.segs.find(it => /^Day$/i.test(it.str) && it.x < pg.width * 0.25 && it.y < pg.height * 0.45);
+        const approxHdrBottom = dayHdr ? dayHdr.y + 18 : pg.height * 0.16;
+        if (dayHdr) dayHeaderRights.push(dayHdr.x + Math.max(dayHdr.w || 18, 18));
+
+        pg.segs.forEach(it => {
+          const s = it.str;
+          const inHeaderBand = dayHdr ? Math.abs(it.y - dayHdr.y) <= 45 : it.y < pg.height * 0.25;
+          const inBody = it.y > approxHdrBottom && it.y < pg.height - 45;
+
+          if (/^Target\s*Language$/i.test(s) || /^U\s*=\s*unit/i.test(s) || (inBody && /^Today\s+I\s+will/i.test(s))) {
+            if (it.x > 35 && it.x < pg.width * 0.35) targetXs.push(it.x);
+          }
+          if (inHeaderBand && (/^Class\s*Texts$/i.test(s) || /^Classwork\b/i.test(s) || /^Mid\s*-?\s*Term\s*Exam$/i.test(s) || /^Final\s*Exam$/i.test(s))) {
+            classHeaderXs.push(it.x);
+          }
+          if (inBody && /^(?:FP[1-4]|Reader|PF\+?)\s*[:：]/i.test(s) && it.x > pg.width * 0.14 && it.x < pg.width * 0.55) {
+            classBodyXs.push(it.x);
+            if (/^Reader\s*[:：]/i.test(s)) subCol2Xs.push(it.x);
+          }
+          if (inBody && /^SB\s+Pages?\s+\d+/i.test(s) && it.x > pg.width * 0.26 && it.x < pg.width * 0.55) {
+            subCol2Xs.push(it.x);
+          }
+          if (inHeaderBand && (/^Homework\s*Texts$/i.test(s) || /^Homework$/i.test(s))) {
+            hwHeaderXs.push(it.x);
+          }
+          if (inBody && (/^(?:WB|MyET)\s*[:：]/i.test(s) || /^WB\s+Pages?\s+\d+/i.test(s)) && it.x > pg.width * 0.3 && it.x < pg.width * 0.72) {
+            hwBodyXs.push(it.x);
+          }
+          if (inHeaderBand && /^Notes$/i.test(s)) {
+            notesHeaderXs.push(it.x);
+          }
+          if (/^(?:HW\s*=\s*Homework|1\.\s*Today|1\.\s*Target|Today's Lesson Planning)/i.test(s) && it.x > pg.width * 0.35) {
+            notesBodyXs.push(it.x);
+          }
+        });
+      });
+
+      const minOrNull = (arr) => arr.length ? Math.min(...arr) : null;
+      const maxOrNull = (arr) => arr.length ? Math.max(...arr) : null;
+      const medianOrNull = (arr) => {
+        if (!arr.length) return null;
+        const sorted = [...arr].sort((a, b) => a - b);
+        return sorted[Math.floor(sorted.length / 2)];
+      };
+
+      const hasTargetLangCol = targetXs.length > 0;
+      const targetLeft = minOrNull(targetXs);
+      const dayHdrRight = maxOrNull(dayHeaderRights);
+      const firstClassHdrX = minOrNull(classHeaderXs);
+      if (targetLeft == null && dayHdrRight == null && firstClassHdrX == null) return [];
+
+      const col2Left = hasTargetLangCol ? targetLeft : firstClassHdrX;
+      const dayColMaxX = (dayHdrRight != null && col2Left != null)
+        ? Math.max(dayHdrRight + 4, (dayHdrRight + col2Left) / 2)
+        : (col2Left != null ? col2Left - 6 : (dayHdrRight != null ? dayHdrRight + 10 : 85));
+
+      const classColLeft = hasTargetLangCol
+        ? (minOrNull(classBodyXs) ?? (medianOrNull(classHeaderXs) != null ? medianOrNull(classHeaderXs) - 35 : (targetLeft != null ? targetLeft + 110 : 170)))
+        : (firstClassHdrX != null ? firstClassHdrX - 6 : dayColMaxX + 2);
+
+      const globalHwColLeft = minOrNull(hwBodyXs)
+        ?? (medianOrNull(hwHeaderXs) != null ? medianOrNull(hwHeaderXs) - 8 : (medianOrNull(notesHeaderXs) != null ? medianOrNull(notesHeaderXs) - 8 : classColLeft + 160));
+
+      const subCol2SplitX = (!hasTargetLangCol && subCol2Xs.length)
+        ? (minOrNull(subCol2Xs) - 8)
+        : null;
+
+      const results = [];
+
+      preparedPages.forEach(pg => {
+        const segs = pg.segs;
+        const rawItems = pg.rawItems;
+        const dayHdr = segs.find(it => /^Day$/i.test(it.str) && it.x <= dayColMaxX + 16 && it.y < pg.height * 0.45);
+        const headerY = dayHdr ? dayHdr.y : 40;
+
+        // 偵測本頁表頭資訊（例如 "Classwork: Unit 5"、"Midterm Exam"、"Final Exam"、"Classwork: Review"）
+        const pageHeaderSegs = segs.filter(it => Math.abs(it.y - headerY) <= 20 && it.x > dayColMaxX);
+        const pageHeaderLine = pageHeaderSegs.map(it => it.str).join(' ');
+        const pageUnitMatch = pageHeaderLine.match(/\bClasswork\s*[:：]\s*Unit\s*(\d+)/i);
+        const pageCtx = {
+          unit: pageUnitMatch ? `U${pageUnitMatch[1]}` : '',
+          headerType: pageHeaderLine
+        };
+
+        // 本頁專屬的右界：TEPI10 橫式表格表頭置中故統一用跨頁正文左界 globalHwColLeft；TEPI22 直式表格表頭靠左，依本頁 Homework/Notes/Spelling 動態切齊
+        const pageRightHdr = !hasTargetLangCol
+          ? pageHeaderSegs.find(it => /^(?:Homework\s*Texts|Homework|Notes|Spelling)$/i.test(it.str) && it.x > classColLeft + 60)
+          : null;
+        const pageHwColLeft = pageRightHdr ? (pageRightHdr.x - 8) : globalHwColLeft;
+
+        // 頁尾 Y（如 "Page 1 of 7"、"February 2024"、"TEPI22 (1 Reader)"）
+        const footerItems = segs.filter(it => it.y > pg.height - 85 && (/Page\s*\d+\s*of\s*\d+/i.test(it.str) || /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4}$/i.test(it.str) || /^TEPI?\d+/i.test(it.str)));
+        const footerY = footerItems.length ? Math.min(...footerItems.map(it => it.y)) : (pg.height - 45);
+
+        // 1) 在 Day 欄位收集所有堂次數字（同時支援純數字 "1"~"32" 與 "Day 1"~"Day 32"）
+        const validAnchors = segs
+          .filter(it => it.x <= dayColMaxX && it.y > headerY + 12 && it.y < footerY - 10)
+          .map(it => {
+            const m = it.str.match(/^(?:Day\s*)?(\d{1,2})$/i);
+            return m ? { day: parseInt(m[1], 10), y: it.y } : null;
+          })
+          .filter(a => a && a.day >= 1 && a.day <= 32)
+          .sort((a, b) => a.y - b.y); // 由上到下
+
+        if (!validAnchors.length) return;
+
+        // 找出表頭底緣（支援 TEPI10 多行黃色表頭與 TEPI22 單行灰色表頭，絕不蓋到第一列）
+        const hLinesAll = (pg.hLines || []).slice().sort((a, b) => a - b);
+        const headerBorderBelow = hLinesAll.find(ly => ly > headerY + 4 && ly < validAnchors[0].y - 1);
+        const headerDescBottom = segs
+          .filter(it => it.y >= headerY - 30 && it.y <= Math.min(headerY + 105, validAnchors[0].y - 8) && /^(?:V\s*=\s*vocabulary|More\s*\(TBWWM\)|Worksheets\s*\(WWS\)|ICQ\s*=|TM\s*=|HW\s*=|Class\s*Texts|Homework\s*Texts|Target\s*Language|U\s*=\s*unit|A\s*=\s*answer)/i.test(it.str))
+          .reduce((mx, it) => Math.max(mx, it.y), headerY + 6);
+
+        const bodyTopY = hasTargetLangCol
+          ? (headerDescBottom + 6)
+          : (headerBorderBelow != null ? headerBorderBelow : Math.min(headerY + 12, validAnchors[0].y - 4));
+        const bodyBottomY = footerY - 8;
+
+        // 2) 精準切出每列邊界：優先用 PDF 真實水平表格格線 / 列色塊邊緣，無格線時改用留白間距
+        const hLines = hLinesAll.filter(ly => ly >= bodyTopY - 4 && ly <= bodyBottomY + 6);
+        const classColItemsAll = rawItems.filter(it => it.x >= classColLeft - 14 && it.x < pageHwColLeft - 6);
+
+        const cuts = [bodyTopY];
+        for (let i = 1; i < validAnchors.length; i++) {
+          const upperY = validAnchors[i - 1].y;
+          const lowerY = validAnchors[i].y;
+          const midY = (upperY + lowerY) / 2;
+
+          // 方案 A：PDF 真實水平表格格線
+          const candidateLines = hLines.filter(ly => ly > upperY + 4 && ly < lowerY - 1);
+          if (candidateLines.length) {
+            // TEPI22 類（Day 靠上對齊）取最靠近下一列 Day 上方的格線；TEPI10 類（Day 垂直置中）取最靠近兩列中點的格線
+            const bestLine = hasTargetLangCol
+              ? candidateLines.reduce((best, ly) => Math.abs(ly - midY) < Math.abs(best - midY) ? ly : best, candidateLines[0])
+              : candidateLines[candidateLines.length - 1];
+            cuts.push(bestLine);
+            continue;
+          }
+
+          // 方案 B（無格線備援）：靠上對齊直接切在下一列 Day 上方 6px；垂直置中則取 Class Texts 最大垂直留白
+          if (!hasTargetLangCol) {
+            cuts.push(lowerY - 6);
+            continue;
+          }
+
+          const betweenYs = classColItemsAll
+            .filter(it => it.y >= upperY - 10 && it.y <= lowerY + 10)
+            .map(it => it.y)
+            .sort((a, b) => a - b);
+
+          let bestGap = 0;
+          let bestGapMid = midY;
+          for (let j = 1; j < betweenYs.length; j++) {
+            const gap = betweenYs[j] - betweenYs[j - 1];
+            const gMid = (betweenYs[j] + betweenYs[j - 1]) / 2;
+            if (gMid > upperY + 6 && gMid < lowerY - 6 && gap > bestGap) {
+              bestGap = gap;
+              bestGapMid = gMid;
+            }
+          }
+          cuts.push(bestGap >= 14 ? bestGapMid : midY);
+        }
+        cuts.push(bodyBottomY);
+
+        // 3) 依每列範圍抽取 Class Texts 欄（雙子欄先讀左子欄再讀右子欄，避免兩欄文字交錯）
+        validAnchors.forEach((anchor, idx) => {
+          const rowTop = cuts[idx];
+          const rowBottom = cuts[idx + 1];
+          const rowItems = rawItems.filter(it => it.y >= rowTop - 2 && it.y < rowBottom);
+
+          const classItems = rowItems.filter(it => it.x >= classColLeft - 14 && it.x < pageHwColLeft - 6);
+          const leftMergedItems = rowItems.filter(it => it.x > dayColMaxX && it.x < pageHwColLeft - 6);
+
+          let classText = '';
+          if (!hasTargetLangCol && subCol2SplitX != null && subCol2SplitX > classColLeft + 25 && subCol2SplitX < pageHwColLeft - 20) {
+            const sub1 = classItems.filter(it => it.x < subCol2SplitX);
+            const sub2 = classItems.filter(it => it.x >= subCol2SplitX);
+            classText = [joinItemsInReadingOrder(sub1), joinItemsInReadingOrder(sub2)].filter(Boolean).join(' ');
+          } else {
+            classText = joinItemsInReadingOrder(classItems);
+          }
+
+          const leftMergedText = joinItemsInReadingOrder(leftMergedItems);
+          const extracted = extractClassTextsOnly(classText, leftMergedText, pageCtx);
+
+          results.push({
+            id: 's_' + Date.now() + '_' + anchor.day + '_' + Math.random().toString(36).slice(2, 5),
+            lesson: `Day ${anchor.day}`,
+            materials: extracted.materials,
+            homeworks: extracted.homeworks,
+            note: extracted.note
+          });
+        });
+      });
+
+      return sortSyllabiList(results);
     }
 
     function showSyllabusPreview(items) {
@@ -2208,28 +2543,132 @@
       showSyllabusPreview(parseRawSyllabusLines(txt));
     }
 
+    // 從 PDF 向量繪圖指令擷取跨欄水平表格格線／列底色矩形的 Y 座標（螢幕座標上→下）
+    async function extractHorizontalBorderYs(page, viewport) {
+      const ys = [];
+      try {
+        if (!pdfjsLib || !pdfjsLib.OPS || !pdfjsLib.Util || typeof page.getOperatorList !== 'function') return ys;
+        const OPS = pdfjsLib.OPS;
+        const Util = pdfjsLib.Util;
+        const opList = await page.getOperatorList();
+        const minLen = viewport.width * 0.45;
+        let ctm = viewport.transform.slice();
+        const stack = [];
+        let curX = 0, curY = 0;
+
+        const pt = (x, y) => [
+          ctm[0] * x + ctm[2] * y + ctm[4],
+          ctm[1] * x + ctm[3] * y + ctm[5]
+        ];
+        const addY = (yVal) => {
+          if (!Number.isFinite(yVal)) return;
+          if (!ys.some(v => Math.abs(v - yVal) <= 2.5)) ys.push(yVal);
+        };
+        const recordLine = (x1, y1, x2, y2) => {
+          const p1 = pt(x1, y1);
+          const p2 = pt(x2, y2);
+          if (Math.abs(p1[1] - p2[1]) <= 2 && Math.abs(p2[0] - p1[0]) >= minLen) {
+            addY((p1[1] + p2[1]) / 2);
+          }
+        };
+        const recordRect = (x, y, w, h) => {
+          const p1 = pt(x, y);
+          const p2 = pt(x + w, y + h);
+          const spanX = Math.abs(p2[0] - p1[0]);
+          const spanY = Math.abs(p2[1] - p1[1]);
+          if (spanX >= minLen) {
+            if (spanY <= 3.5) {
+              addY((p1[1] + p2[1]) / 2);
+            } else if (spanY < viewport.height * 0.85) {
+              addY(Math.min(p1[1], p2[1]));
+              addY(Math.max(p1[1], p2[1]));
+            }
+          }
+        };
+
+        for (let i = 0; i < opList.fnArray.length; i++) {
+          const fn = opList.fnArray[i];
+          const args = opList.argsArray[i];
+          if (fn === OPS.save) {
+            stack.push(ctm.slice());
+          } else if (fn === OPS.restore) {
+            if (stack.length) ctm = stack.pop();
+          } else if (fn === OPS.transform && args && args.length >= 6) {
+            ctm = Util.transform(ctm, args);
+          } else if (fn === OPS.moveTo && args && args.length >= 2) {
+            curX = args[0]; curY = args[1];
+          } else if (fn === OPS.lineTo && args && args.length >= 2) {
+            recordLine(curX, curY, args[0], args[1]);
+            curX = args[0]; curY = args[1];
+          } else if (fn === OPS.rectangle && args && args.length >= 4) {
+            recordRect(args[0], args[1], args[2], args[3]);
+          } else if (fn === OPS.constructPath && args && args.length >= 2) {
+            const subOps = args[0] || [];
+            const coords = args[1] || [];
+            let ci = 0;
+            for (let k = 0; k < subOps.length; k++) {
+              const so = subOps[k];
+              if (so === OPS.moveTo) {
+                curX = coords[ci++]; curY = coords[ci++];
+              } else if (so === OPS.lineTo) {
+                const nx = coords[ci++], ny = coords[ci++];
+                recordLine(curX, curY, nx, ny);
+                curX = nx; curY = ny;
+              } else if (so === OPS.curveTo) {
+                curX = coords[ci + 4]; curY = coords[ci + 5];
+                ci += 6;
+              } else if (so === OPS.curveTo2 || so === OPS.curveTo3) {
+                curX = coords[ci + 2]; curY = coords[ci + 3];
+                ci += 4;
+              } else if (so === OPS.rectangle) {
+                const rx = coords[ci++], ry = coords[ci++], rw = coords[ci++], rh = coords[ci++];
+                recordRect(rx, ry, rw, rh);
+              }
+            }
+          }
+        }
+      } catch (e) {
+        console.debug('extractHorizontalBorderYs skipped:', e);
+      }
+      return ys.sort((a, b) => a - b);
+    }
+
     async function handlePdfFileSelect(event) {
       const file = event.target.files?.[0];
       if (!file) return;
       const status = document.getElementById('syl-pdf-status');
-      status.textContent = '正在以表格座標還原 PDF 排版並解析...';
+      status.textContent = '正在以表格欄位座標還原 PDF 排版並解析...';
       try {
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         const buf = await file.arrayBuffer();
         const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
         let fullText = '';
+        const pagesData = [];
 
         for (let i = 1; i <= pdf.numPages; i++) {
           const page = await pdf.getPage(i);
+          const viewport = page.getViewport({ scale: 1 });
           const content = await page.getTextContent();
 
-          // 依 Y 座標分組（容忍度 5px），再依 X 座標由左到右排序，還原表格每一列
+          const pageItems = [];
           const rows = [];
           content.items.forEach(it => {
-            const str = String(it.str || '').trim();
+            const rawStr = String(it.str || '');
+            const str = rawStr.trim();
             if (!str) return;
-            const x = it.transform[4];
-            const y = it.transform[5];
+            // 透過 viewport.transform 轉成統一的螢幕座標（x 左→右、y 上→下），避免直轉橫 /Rotate PDF 座標錯位
+            const tx = (pdfjsLib.Util && typeof pdfjsLib.Util.transform === 'function')
+              ? pdfjsLib.Util.transform(viewport.transform, it.transform)
+              : [1, 0, 0, 1, it.transform[4], viewport.height - it.transform[5]];
+            const x = tx[4];
+            const y = tx[5];
+            const w = Number(it.width || 0);
+            pageItems.push({
+              x, y, w, str,
+              leadSpace: /^\s/.test(rawStr),
+              trailSpace: /\s$/.test(rawStr)
+            });
+
             let row = rows.find(r => Math.abs(r.y - y) <= 5);
             if (!row) {
               row = { y, items: [] };
@@ -2238,7 +2677,10 @@
             row.items.push({ x, str });
           });
 
-          rows.sort((a, b) => b.y - a.y); // PDF 座標 Y 越大越靠上方
+          const hLines = await extractHorizontalBorderYs(page, viewport);
+          pagesData.push({ width: viewport.width, height: viewport.height, items: pageItems, hLines });
+
+          rows.sort((a, b) => a.y - b.y); // 螢幕座標 Y 越小越靠上方
           const pageLines = rows.map(r => {
             r.items.sort((a, b) => a.x - b.x);
             return r.items.map(it => it.str).join(' ');
@@ -2246,8 +2688,22 @@
           fullText += pageLines.join('\n') + '\n';
         }
 
-        status.textContent = `已讀取 ${pdf.numPages} 頁 PDF`;
-        showSyllabusPreview(parseRawSyllabusLines(fullText));
+        const totalItems = pagesData.reduce((sum, p) => sum + p.items.length, 0);
+        if (!totalItems) {
+          status.textContent = `已讀取 ${pdf.numPages} 頁 PDF，但檔案內沒有文字層（純圖片掃描檔），請改用文字複製貼上或手動新增。`;
+          return showToast('此 PDF 為純圖片檔，無法直接擷取文字', '!');
+        }
+
+        // 優先使用 2D 表格欄位解析器（支援 Day 數字垂直置中的 Course Guide PDF）
+        let parsed = parsePdfCourseGuidePages(pagesData);
+        let methodLabel = '表格欄位精準解析';
+        if (!parsed.length) {
+          parsed = parseRawSyllabusLines(fullText);
+          methodLabel = '文字行解析';
+        }
+
+        status.textContent = `已讀取 ${pdf.numPages} 頁 PDF（${methodLabel}：共辨識出 ${parsed.length} 筆課綱）`;
+        showSyllabusPreview(parsed);
       } catch (e) {
         console.error(e);
         status.textContent = 'PDF 解析失敗：' + e.message;
