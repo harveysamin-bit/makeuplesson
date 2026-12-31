@@ -103,10 +103,23 @@
           </div>
           <input type="text" id="filter-search-input" oninput="renderTrackingView()" placeholder="搜尋學生姓名、課次（如 Day 1）或備註..." class="flex-1 min-w-[180px] h-[38px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
         </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+          <div id="tracking-summary-text" class="font-semibold text-slate-500 dark:text-slate-400"></div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex items-center h-[32px] p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl font-semibold">
+              <button type="button" id="view-mode-grouped" onclick="setTrackingViewMode('grouped')" class="inline-flex items-center justify-center h-full px-2.5 rounded-lg transition-colors">📚 依進度分組</button>
+              <button type="button" id="view-mode-flat" onclick="setTrackingViewMode('flat')" class="inline-flex items-center justify-center h-full px-2.5 rounded-lg transition-colors">📋 逐筆卡片</button>
+            </div>
+            <div id="tracking-expand-controls" class="inline-flex items-center gap-1">
+              <button type="button" onclick="expandAllVisibleRecords()" class="h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 font-semibold">全部展開</button>
+              <button type="button" onclick="collapseAllVisibleRecords()" class="h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 font-semibold">全部收合</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- 補課卡片列表 -->
-      <div id="tracking-records-list" class="space-y-3"></div>
+      <div id="tracking-records-list" class="space-y-4"></div>
     </section>
 
     <!-- ==================== 分頁 2：批次請假 ==================== -->
@@ -404,6 +417,9 @@
     let activeTab = 'tracking';
     let filterClassId = 'all';
     let filterStatus = 'open';
+    let trackingViewMode = 'grouped'; // 'grouped' | 'flat'
+    let expandedRecordIds = new Set();
+    let lastFilteredRecordIds = [];
     let batchSelectedStudents = new Set();
     let batchMatState = {};
     let batchHwState = {};
@@ -581,6 +597,15 @@
       const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
       const weekdays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
       return `${parts[0]}/${parts[1]}/${parts[2]}（${weekdays[d.getDay()]}）`;
+    }
+
+    function formatShortDateWithWeekday(dateStr) {
+      if (!dateStr) return '';
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+      return `${parts[1]}/${parts[2]}（${weekdays[d.getDay()]}）`;
     }
 
     function getTodayISO() {
@@ -777,6 +802,27 @@
       renderTrackingView();
     }
 
+    function setTrackingViewMode(mode) {
+      trackingViewMode = mode === 'flat' ? 'flat' : 'grouped';
+      renderTrackingView();
+    }
+
+    function toggleExpandRecord(recId) {
+      if (expandedRecordIds.has(recId)) expandedRecordIds.delete(recId);
+      else expandedRecordIds.add(recId);
+      renderTrackingView();
+    }
+
+    function expandAllVisibleRecords() {
+      lastFilteredRecordIds.forEach(id => expandedRecordIds.add(id));
+      renderTrackingView();
+    }
+
+    function collapseAllVisibleRecords() {
+      expandedRecordIds.clear();
+      renderTrackingView();
+    }
+
     function renderTrackingView() {
       const pills = document.getElementById('filter-class-pills');
       if (pills) {
@@ -800,6 +846,19 @@
         }
       });
 
+      ['grouped', 'flat'].forEach(mode => {
+        const btn = document.getElementById('view-mode-' + mode);
+        if (btn) {
+          btn.className = trackingViewMode === mode
+            ? 'inline-flex items-center justify-center h-full px-2.5 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+            : 'inline-flex items-center justify-center h-full px-2.5 rounded-lg text-slate-500 dark:text-slate-400';
+        }
+      });
+      const expandControls = document.getElementById('tracking-expand-controls');
+      if (expandControls) {
+        expandControls.classList.toggle('hidden', trackingViewMode !== 'grouped');
+      }
+
       const q = (document.getElementById('filter-search-input')?.value || '').trim().toLowerCase();
       const lvlFilter = lvlSel?.value || 'all';
       const filtered = appData.records.filter(r => {
@@ -810,19 +869,243 @@
         if (filterStatus === 'open' && r.status === 'done') return false;
         if (filterStatus === 'done' && r.status !== 'done') return false;
         if (q) {
-          const hay = `${r.student} ${r.className} ${r.lesson} ${r.note}`.toLowerCase();
+          const hay = `${r.student} ${r.className} ${r.lesson} ${r.note} ${r.date} ${r.makeupDate || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       }).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
+      lastFilteredRecordIds = filtered.map(r => r.id);
+
       const list = document.getElementById('tracking-records-list');
+      const summaryEl = document.getElementById('tracking-summary-text');
       if (!list) return;
+
       if (!filtered.length) {
+        if (summaryEl) summaryEl.textContent = '目前 0 筆補課紀錄';
         list.innerHTML = `<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-400">目前沒有符合條件的補課紀錄。</div>`;
         return;
       }
 
+      if (trackingViewMode === 'grouped') {
+        renderProgressGroupedView(filtered, list, summaryEl);
+      } else {
+        if (summaryEl) summaryEl.textContent = `共 ${filtered.length} 筆補課紀錄`;
+        renderFlatTrackingView(filtered, list);
+      }
+    }
+
+    function renderProgressGroupedView(filtered, list, summaryEl) {
+      // 依「班級 + 請假日期 + 課次」將同天同進度的學生歸在同一格
+      const groupMap = new Map();
+      filtered.forEach(r => {
+        const cls = getClassById(r.classId);
+        const clsLabel = cls ? cls.name : (r.className || '未分類班級');
+        const clsLevel = cls ? cls.level : '';
+        const lessonKey = normalizeLessonKey(r.lesson);
+        const key = `${r.classId || clsLabel}||${r.date || ''}||${lessonKey}`;
+        if (!groupMap.has(key)) {
+          groupMap.set(key, {
+            key,
+            classId: r.classId,
+            className: clsLabel,
+            level: clsLevel,
+            date: r.date || '',
+            lesson: r.lesson || '',
+            records: [],
+            sharedMaterials: {},
+            sharedHomeworks: {}
+          });
+        }
+        const g = groupMap.get(key);
+        g.records.push(r);
+        Object.entries(r.materials || {}).forEach(([k, v]) => {
+          if (!Object.prototype.hasOwnProperty.call(g.sharedMaterials, k) || (!g.sharedMaterials[k] && v)) {
+            g.sharedMaterials[k] = v;
+          }
+        });
+        Object.entries(r.homeworks || {}).forEach(([k, v]) => {
+          if (!Object.prototype.hasOwnProperty.call(g.sharedHomeworks, k) || (!g.sharedHomeworks[k] && v)) {
+            g.sharedHomeworks[k] = v;
+          }
+        });
+      });
+
+      const groups = [...groupMap.values()].sort((a, b) => {
+        if (a.date !== b.date) return (b.date || '').localeCompare(a.date || '');
+        const da = extractDayNumber(a.lesson);
+        const db = extractDayNumber(b.lesson);
+        if (da !== db) return da - db;
+        return a.className.localeCompare(b.className, 'zh-Hant');
+      });
+
+      const statusOrder = { scheduled: 0, pending: 1, done: 2 };
+      groups.forEach(g => {
+        g.records.sort((a, b) => {
+          const sa = statusOrder[a.status] ?? 1;
+          const sb = statusOrder[b.status] ?? 1;
+          if (sa !== sb) return sa - sb;
+          if (a.status === 'scheduled' && b.status === 'scheduled') {
+            const ma = a.makeupDate || '9999-99-99';
+            const mb = b.makeupDate || '9999-99-99';
+            if (ma !== mb) return ma.localeCompare(mb);
+          }
+          return a.student.localeCompare(b.student, 'zh-Hant');
+        });
+      });
+
+      if (summaryEl) {
+        summaryEl.textContent = `共 ${groups.length} 組進度・${filtered.length} 位學生（點擊學生即可各自編輯補課時間與勾選進度）`;
+      }
+
+      list.innerHTML = groups.map(g => {
+        const matEntries = Object.entries(g.sharedMaterials);
+        const hwEntries = Object.entries(g.sharedHomeworks);
+        const pendingCnt = g.records.filter(r => r.status === 'pending').length;
+        const scheduledCnt = g.records.filter(r => r.status === 'scheduled').length;
+        const doneCnt = g.records.filter(r => r.status === 'done').length;
+        const recIdsCsv = g.records.map(r => r.id).join(',');
+
+        return `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+            <!-- 進度卡片頂部：當天進度只出現一次 -->
+            <div class="bg-slate-50/90 dark:bg-slate-800/60 px-4 py-3.5 border-b border-slate-200/80 dark:border-slate-800 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-brand-600 text-white text-xs font-bold">${escapeHtml(g.className)}</span>
+                  ${g.lesson ? `<span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-brand-100 dark:bg-brand-950 text-brand-800 dark:text-brand-200 border border-brand-200 dark:border-brand-800 text-xs font-extrabold">${escapeHtml(g.lesson)}</span>` : ''}
+                  <span class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">${g.date ? formatDateWithWeekday(g.date) : '未指定請假日期'}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                  <span class="px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">共 ${g.records.length} 人</span>
+                  ${pendingCnt ? `<span class="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">🔴 待約 ${pendingCnt}</span>` : ''}
+                  ${scheduledCnt ? `<span class="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">🟡 已約 ${scheduledCnt}</span>` : ''}
+                  ${doneCnt ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">🟢 完成 ${doneCnt}</span>` : ''}
+                  ${g.lesson ? `<button type="button" onclick="syncGroupWithSyllabus('${escapeHtml(recIdsCsv)}')" class="h-[26px] px-2.5 rounded-lg border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 font-semibold">同步課綱</button>` : ''}
+                </div>
+              </div>
+
+              <!-- 當天進度教材標籤（僅呈現一次） -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-bold text-slate-400 mr-0.5">當日進度</span>
+                ${matEntries.length ? matEntries.map(([k, v]) => `
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200">
+                    <strong class="font-extrabold text-brand-700 dark:text-brand-300">${escapeHtml(k)}</strong>${v ? `<span>${escapeHtml(v)}</span>` : ''}
+                  </span>
+                `).join('') : '<span class="text-xs text-slate-400">尚未指定核心教材</span>'}
+              </div>
+              ${hwEntries.length ? `<div class="text-xs text-slate-500 dark:text-slate-400">📝 作業：${hwEntries.map(([k, v]) => `${escapeHtml(k)}${v ? ' ' + escapeHtml(v) : ''}`).join('、')}</div>` : ''}
+            </div>
+
+            <!-- 學生名單區：名字特別凸顯 + 各自獨立可展開編輯 -->
+            <div class="divide-y divide-slate-100 dark:divide-slate-800/90">
+              ${g.records.map(r => renderGroupedStudentRow(r)).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderGroupedStudentRow(r) {
+      const matEntries = Object.entries(r.materials || {});
+      const doneCount = matEntries.filter(([k]) => r.doneItems && r.doneItems[k]).length;
+      const isExpanded = expandedRecordIds.has(r.id);
+
+      const accentBorder = r.status === 'done'
+        ? 'border-l-emerald-500'
+        : r.status === 'scheduled'
+          ? 'border-l-amber-400'
+          : 'border-l-rose-500';
+
+      const statusBadge = r.status === 'done'
+        ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold">🟢 已補完</span>`
+        : r.status === 'scheduled'
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-800 text-xs font-bold">🟡 ${r.makeupDate ? formatShortDateWithWeekday(r.makeupDate) : '已約（未填日期）'}${r.makeupSlot ? ' ' + escapeHtml(r.makeupSlot) : ''}${r.makeupTime ? ' ' + escapeHtml(r.makeupTime) : ''}</span>`
+          : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold">🔴 待約補課</span>`;
+
+      const progressBadge = matEntries.length
+        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-bold ${doneCount === matEntries.length ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${doneCount}/${matEntries.length}</span>`
+        : '';
+
+      return `
+        <div class="border-l-4 ${accentBorder} transition-colors ${isExpanded ? 'bg-brand-50/25 dark:bg-brand-950/15' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'}">
+          <!-- 學生摘要列（點擊整列即可展開/收合編輯） -->
+          <div onclick="toggleExpandRecord('${r.id}')" class="px-4 py-3 flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none">
+            <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+              <span class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">${escapeHtml(r.student)}</span>
+              ${statusBadge}
+              ${r.note ? `<span class="text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md max-w-[200px] truncate" title="${escapeHtml(r.note)}">💬 ${escapeHtml(r.note)}</span>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${progressBadge}
+              <span class="inline-flex items-center justify-center h-[30px] px-2.5 rounded-lg border text-xs font-bold transition-colors ${isExpanded ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">
+                ${isExpanded ? '收合 ▴' : '編輯 ▾'}
+              </span>
+            </div>
+          </div>
+
+          <!-- 該生專屬獨立編輯空間（不同學生可約不同日期、個別勾選與備註） -->
+          ${isExpanded ? `
+            <div class="px-4 pb-4 pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-3">
+              <!-- 1. 狀態切換與快捷動作 -->
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onclick="setRecordStatus('${r.id}','pending')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold border ${r.status === 'pending' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">🔴 待約</button>
+                  <button type="button" onclick="setRecordStatus('${r.id}','scheduled')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold border ${r.status === 'scheduled' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">🟡 已約</button>
+                  <button type="button" onclick="setRecordStatus('${r.id}','done')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold border ${r.status === 'done' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">🟢 完成</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onclick="copyMakeupNotice('${r.id}')" class="min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold border border-brand-200 dark:border-brand-800 text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/50 hover:bg-brand-100">複製通知</button>
+                  <button type="button" onclick="deleteRecord('${r.id}')" class="min-h-[34px] px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-rose-600">刪除</button>
+                </div>
+              </div>
+
+              <!-- 2. 個人補課時間排程（直接編輯，選日期會自動切換為已約） -->
+              <div class="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-900/70 space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-bold text-amber-900 dark:text-amber-200 shrink-0">補課時間</span>
+                  <input type="date" value="${escapeHtml(r.makeupDate || '')}" onchange="updateStudentMakeupSchedule('${r.id}','makeupDate',this.value)" class="max-w-full min-w-0 box-border h-[36px] bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-800 rounded-lg px-2.5 text-xs font-semibold" />
+                  <span class="text-xs font-bold text-amber-800 dark:text-amber-300">${r.makeupDate ? formatDateWithWeekday(r.makeupDate) : '尚未指定日期'}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" onclick="toggleStudentMakeupSlot('${r.id}','課前')" class="min-h-[34px] px-3 rounded-lg text-xs font-bold border ${r.makeupSlot === '課前' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white dark:bg-slate-800 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'}">課前</button>
+                  <button type="button" onclick="toggleStudentMakeupSlot('${r.id}','課後')" class="min-h-[34px] px-3 rounded-lg text-xs font-bold border ${r.makeupSlot === '課後' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white dark:bg-slate-800 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'}">課後</button>
+                  <input type="text" value="${escapeHtml(r.makeupTime || '')}" oninput="updateRecordFieldSilent('${r.id}','makeupTime',this.value)" onblur="renderTrackingView()" placeholder="補充時間（選填，如 14:30）" class="flex-1 min-w-[140px] h-[34px] bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-800 rounded-lg px-2.5 text-xs" />
+                </div>
+              </div>
+
+              <!-- 3. 該生個別教材補課勾選 -->
+              ${matEntries.length ? `
+                <div class="space-y-1.5">
+                  <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">勾選 ${escapeHtml(r.student)} 已補完的項目（${doneCount}/${matEntries.length}）</div>
+                  <div class="flex flex-wrap gap-2">
+                    ${matEntries.map(([k, v]) => {
+                      const checked = !!(r.doneItems && r.doneItems[k]);
+                      return `
+                        <label class="inline-flex items-center gap-2 min-h-[38px] px-3 py-1.5 rounded-xl border cursor-pointer transition-colors select-none ${checked ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-300'}">
+                          <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleRecordItemDone('${r.id}','${escapeHtml(k)}',this.checked)" class="w-4 h-4 rounded accent-emerald-600 shrink-0" />
+                          <span class="text-xs sm:text-sm ${checked ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'}">
+                            <strong class="font-bold">${escapeHtml(k)}</strong>${v ? ` <span class="text-slate-500 dark:text-slate-400">${escapeHtml(v)}</span>` : ''}
+                          </span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <!-- 4. 個人備註（直接可編輯） -->
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">💬 備註</span>
+                <input type="text" value="${escapeHtml(r.note || '')}" oninput="updateRecordFieldSilent('${r.id}','note',this.value)" onblur="renderTrackingView()" placeholder="填寫此學生專屬備註（如：下次補聽力）..." class="flex-1 min-w-0 h-[36px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderFlatTrackingView(filtered, list) {
       list.innerHTML = filtered.map(r => {
         const matEntries = Object.entries(r.materials || {});
         const doneCount = matEntries.filter(([k]) => r.doneItems && r.doneItems[k]).length;
@@ -835,7 +1118,7 @@
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div class="space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-bold text-base">${escapeHtml(r.student)}</span>
+                  <span class="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white">${escapeHtml(r.student)}</span>
                   <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">${escapeHtml(clsLabel)}</span>
                   ${r.lesson ? `<span class="text-xs px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-bold">${escapeHtml(r.lesson)}</span>` : ''}
                   <span class="text-xs text-slate-400">${escapeHtml(r.date)}</span>
@@ -888,6 +1171,59 @@
           </div>
         `;
       }).join('');
+    }
+
+    function updateRecordFieldSilent(recId, field, value) {
+      const rec = appData.records.find(r => r.id === recId);
+      if (!rec) return;
+      rec[field] = value;
+      saveData();
+    }
+
+    function updateStudentMakeupSchedule(recId, field, value) {
+      const rec = appData.records.find(r => r.id === recId);
+      if (!rec) return;
+      rec[field] = value;
+      if (value && rec.status === 'pending') {
+        rec.status = 'scheduled';
+      }
+      saveData();
+      renderTrackingView();
+    }
+
+    function toggleStudentMakeupSlot(recId, slot) {
+      const rec = appData.records.find(r => r.id === recId);
+      if (!rec) return;
+      rec.makeupSlot = rec.makeupSlot === slot ? '' : slot;
+      if (rec.makeupSlot && rec.status === 'pending') {
+        rec.status = 'scheduled';
+      }
+      saveData();
+      renderTrackingView();
+    }
+
+    function syncGroupWithSyllabus(recIdsCsv) {
+      const ids = String(recIdsCsv || '').split(',').filter(Boolean);
+      let synced = 0;
+      let matchedLesson = '';
+      ids.forEach(id => {
+        const rec = appData.records.find(r => r.id === id);
+        if (!rec || rec.status === 'done') return;
+        const cls = getClassById(rec.classId);
+        const lvl = cls ? cls.level : '';
+        const sylList = lvl && appData.syllabi[lvl] ? appData.syllabi[lvl] : [];
+        const matched = sylList.find(s => normalizeLessonKey(s.lesson) === normalizeLessonKey(rec.lesson));
+        if (matched) {
+          rec.materials = Object.assign({}, rec.materials || {}, matched.materials || {});
+          rec.homeworks = Object.assign({}, rec.homeworks || {}, matched.homeworks || {});
+          matchedLesson = matched.lesson;
+          synced++;
+        }
+      });
+      if (!synced) return showToast('課綱庫找不到對應課次或該組皆已完成', '!');
+      saveData();
+      renderTrackingView();
+      showToast(`已同步 ${matchedLesson} 最新課綱至 ${synced} 位學生`);
     }
 
     function setRecordStatus(recId, status) {
