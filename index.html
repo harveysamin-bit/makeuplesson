@@ -1995,24 +1995,12 @@
     function copyMakeupNotice(recId) {
       const rec = appData.records.find(r => r.id === recId);
       if (!rec) return;
-      const makeupPart = [
-        rec.makeupDate ? formatDateWithWeekday(rec.makeupDate) : '',
+      const timePart = [
         rec.makeupSlot || '',
         rec.makeupTime || ''
       ].filter(Boolean).join(' ') || '補課時間';
-      const leavePart = rec.date ? formatDateWithWeekday(rec.date) : '請假時間';
-      const matEntries = Object.entries(rec.materials || {});
-      const fmtItem = ([k, v]) => v ? `${k} ${v}` : k;
-      const doneList = matEntries.filter(([k]) => rec.doneItems && rec.doneItems[k]).map(fmtItem);
-      const remList = matEntries.filter(([k]) => !(rec.doneItems && rec.doneItems[k])).map(fmtItem);
-
-      let text = '';
-      if (doneList.length && remList.length) {
-        text = `爸爸媽媽您好，${rec.student} 今日已利用${makeupPart}先補完${leavePart}的「${doneList.join('、')}」，尚餘「${remList.join('、')}」待後續補課喔！`;
-      } else {
-        const detail = matEntries.length ? `（${matEntries.map(fmtItem).join('、')}）` : '';
-        text = `爸爸媽媽您好，${rec.student} 今日已利用${makeupPart}補完${leavePart}的課程${detail}囉！`;
-      }
+      const leavePart = rec.date ? formatDateWithWeekday(rec.date) : '請假日期';
+      const text = `爸爸媽媽您好，今日已利用${timePart}幫${rec.student}補完${leavePart}的課囉~`;
       navigator.clipboard.writeText(text).then(() => {
         showToast(`已複製 ${rec.student} 的補課通知文字`);
       }).catch(() => {
