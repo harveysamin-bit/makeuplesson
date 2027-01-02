@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>學生請假與補課進度追蹤（級數課綱版）</title>
+  <title>請假補課與電訪追蹤（整合版）</title>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="補課追蹤" />
@@ -15,6 +15,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -84,10 +86,10 @@
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 whitespace-nowrap">
-              <h1 class="text-sm sm:text-lg font-bold tracking-tight">請假與補課追蹤</h1>
-              <span class="inline-flex items-center justify-center text-[10px] sm:text-[11px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">級數版</span>
+              <h1 class="text-sm sm:text-lg font-bold tracking-tight">補課與電訪追蹤</h1>
+              <span class="inline-flex items-center justify-center text-[10px] sm:text-[11px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">整合版</span>
             </div>
-            <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400">同級數共用課綱・依堂數（Day 1~25）管理</p>
+            <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400">同級數共用課綱・請假補課與每期電訪一站管理</p>
           </div>
         </div>
 
@@ -100,10 +102,11 @@
       <!-- 手機版第二排：精簡統計膠囊（可點擊直接篩選） -->
       <div id="header-live-stats" class="flex md:hidden items-center gap-1.5 text-xs font-semibold"></div>
 
-      <!-- 下層：桌面版 4 分頁（平均撐滿整列） -->
+      <!-- 下層：桌面版 5 分頁（平均撐滿整列） -->
       <nav class="hidden md:flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200/70 dark:border-slate-700/60">
         <button type="button" data-tab="tracking" onclick="switchTab('tracking')" class="nav-tab-btn flex-1 inline-flex items-center justify-center min-h-[38px] px-3 py-1.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap">補課追蹤</button>
         <button type="button" data-tab="batch" onclick="switchTab('batch')" class="nav-tab-btn flex-1 inline-flex items-center justify-center min-h-[38px] px-3 py-1.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap">批次請假</button>
+        <button type="button" data-tab="ttcalls" onclick="switchTab('ttcalls')" class="nav-tab-btn flex-1 inline-flex items-center justify-center min-h-[38px] px-3 py-1.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap">電訪紀錄</button>
         <button type="button" data-tab="syllabus" onclick="switchTab('syllabus')" class="nav-tab-btn flex-1 inline-flex items-center justify-center min-h-[38px] px-3 py-1.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap">級數課綱庫</button>
         <button type="button" data-tab="settings" onclick="switchTab('settings')" class="nav-tab-btn flex-1 inline-flex items-center justify-center min-h-[38px] px-3 py-1.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap">班級與名單</button>
       </nav>
@@ -489,11 +492,14 @@
       </div>
     </section>
 
+    <!-- ==================== 分頁 5：電訪紀錄 ==================== -->
+    <section id="view-ttcalls" class="hidden space-y-4"></section>
+
   </main>
 
   <!-- 手機版底部導覽列 -->
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
-    <div class="grid grid-cols-4 gap-1 text-[11px] font-semibold max-w-md mx-auto">
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
+    <div class="grid grid-cols-5 gap-0.5 text-[10px] font-semibold max-w-md mx-auto">
       <button type="button" data-tab="tracking" onclick="switchTab('tracking')" class="nav-tab-mobile flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 rounded-xl transition-colors">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
         <span>補課追蹤</span>
@@ -501,6 +507,10 @@
       <button type="button" data-tab="batch" onclick="switchTab('batch')" class="nav-tab-mobile flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 rounded-xl transition-colors">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         <span>批次請假</span>
+      </button>
+      <button type="button" data-tab="ttcalls" onclick="switchTab('ttcalls')" class="nav-tab-mobile flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 rounded-xl transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+        <span>電訪紀錄</span>
       </button>
       <button type="button" data-tab="syllabus" onclick="switchTab('syllabus')" class="nav-tab-mobile flex flex-col items-center justify-center gap-0.5 min-h-[48px] py-1 rounded-xl transition-colors">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
@@ -555,6 +565,32 @@
         <button type="button" onclick="closeEditGroupModal()" class="min-h-[38px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold">取消</button>
         <button type="button" onclick="saveEditGroupModal()" class="min-h-[38px] px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">💾 套用至本組未完成學生</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 電訪常用語庫 Modal -->
+  <div id="tt-phrase-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="text-base font-bold">自訂電訪常用語庫</h3>
+        <button type="button" onclick="ttClosePhraseModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-lg">×</button>
+      </div>
+      <div id="tt-phrase-modal-body" class="p-5 overflow-y-auto flex-1"></div>
+      <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/80">
+        <button type="button" onclick="ttResetDefaultPhrases()" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">↺ 恢復預設常用語</button>
+        <button type="button" onclick="ttClosePhraseModal()" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-brand-600 text-white text-xs font-bold">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 電訪匯入 Modal (舊 Excel / 手機備忘錄) -->
+  <div id="tt-import-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[88vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+        <h3 class="text-base font-bold">快速匯入電訪名單與紀錄</h3>
+        <button type="button" onclick="ttCloseImportModal()" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-lg">×</button>
+      </div>
+      <div id="tt-import-modal-body" class="p-5 overflow-y-auto flex-1"></div>
     </div>
   </div>
 
@@ -622,7 +658,8 @@
             { id: 'syl_demo_1', lesson: 'Day 1', materials: { SB: 'U3 P.24-27', Phonics: 'P.14-15' }, homeworks: { WB: 'P.18' }, note: '範例課綱' }
           ]
         },
-        records: []
+        records: [],
+        ttCalls: (typeof getDefaultTTCallsData === 'function' ? getDefaultTTCallsData() : undefined)
       };
     }
 
@@ -725,6 +762,10 @@
           createdAt: Number(r.createdAt || Date.now())
         };
       });
+
+      out.ttCalls = typeof normalizeTTCallsData === 'function'
+        ? normalizeTTCallsData(raw.ttCalls)
+        : (raw.ttCalls || null);
 
       return out;
     }
@@ -981,7 +1022,7 @@
     // ==================== 分頁切換 ====================
     function switchTab(tab) {
       activeTab = tab;
-      ['tracking', 'batch', 'syllabus', 'settings'].forEach(t => {
+      ['tracking', 'batch', 'ttcalls', 'syllabus', 'settings'].forEach(t => {
         const el = document.getElementById('view-' + t);
         if (el) el.classList.toggle('hidden', t !== tab);
       });
@@ -999,6 +1040,7 @@
       });
       if (tab === 'tracking') renderTrackingView();
       if (tab === 'batch') renderBatchView();
+      if (tab === 'ttcalls' && typeof renderTTCallsView === 'function') renderTTCallsView();
       if (tab === 'syllabus') renderSyllabusView();
       if (tab === 'settings') renderSettingsView();
     }
@@ -1029,6 +1071,7 @@
       updateHeaderLiveStats();
       renderTrackingView();
       renderBatchView();
+      if (typeof renderTTCallsView === 'function') renderTTCallsView();
       renderSyllabusView();
       renderSettingsView();
     }
@@ -4246,5 +4289,6 @@ Script.complete();
       initSupabase();
     });
   </script>
+  <script src="./tt-calls.js"></script>
 </body>
 </html>
