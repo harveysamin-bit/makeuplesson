@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>請假補課與電訪追蹤（整合版）</title>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -45,6 +45,12 @@
     html, body {
       overflow-x: hidden;
       max-width: 100%;
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+    button, a, input, select, textarea {
+      touch-action: manipulation;
     }
     input[type="date"] {
       max-width: 100%;
@@ -58,9 +64,22 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+    select.tt-select {
+      -webkit-appearance: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.6rem center;
+      padding-right: 1.9rem !important;
+      line-height: 1.2 !important;
+    }
     /* 防止 iPhone Safari / PWA 點選小於 16px 的輸入框時自動放大畫面 */
     @media (max-width: 767px) {
       input[type="text"],
+      input[type="email"],
+      input[type="password"],
+      input[type="search"],
+      input[type="tel"],
       input[type="url"],
       input[type="number"],
       input[type="date"],
@@ -1022,6 +1041,7 @@
     // ==================== 分頁切換 ====================
     function switchTab(tab) {
       activeTab = tab;
+      if (tab !== 'ttcalls') document.body.style.overflow = '';
       ['tracking', 'batch', 'ttcalls', 'syllabus', 'settings'].forEach(t => {
         const el = document.getElementById('view-' + t);
         if (el) el.classList.toggle('hidden', t !== tab);
@@ -4280,6 +4300,14 @@ Script.complete();
     }
 
     // ==================== 啟動初始化 ====================
+    // 禁止手機雙指縮放與雙擊放大（原生 App 手感）
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(evt => {
+      document.addEventListener(evt, e => e.preventDefault(), { passive: false });
+    });
+    document.addEventListener('touchmove', e => {
+      if (e.touches && e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+
     document.addEventListener('DOMContentLoaded', () => {
       initThemeMode();
       loadData();

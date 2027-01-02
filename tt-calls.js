@@ -236,11 +236,11 @@ function getTTPhraseTier(phrase) {
 }
 
 const TT_PHRASE_CATS = [
-  { key: 'interaction', label: '上課與外師互動', target: 'A' },
+  { key: 'interaction', label: '上課互動', target: 'A' },
   { key: 'homework', label: '作業狀況', target: 'A' },
   { key: 'vocab', label: '單字狀況', target: 'A' },
-  { key: 'exam', label: '大考考卷狀況', target: 'A' },
-  { key: 'extra', label: '吸收與其他', target: 'A' },
+  { key: 'exam', label: '大考考卷', target: 'A' },
+  { key: 'extra', label: '吸收補充', target: 'A' },
   { key: 'parent', label: '家長意見', target: 'B' }
 ];
 
@@ -534,7 +534,7 @@ function renderTTCallsView() {
     ttSelectedStudentName = null;
   }
 
-  // Class tabs with live progress
+  // Class tabs with live progress (統一 36px 高度對齊)
   const classTabsHtml = classes.map(cls => {
     const students = cls.students || [];
     let done = 0;
@@ -544,13 +544,13 @@ function renderTTCallsView() {
     const isAct = activeCls && cls.id === activeCls.id;
     const allDone = students.length > 0 && done === students.length;
     return `
-      <button type="button" onclick="ttSelectClass('${escapeHtml(cls.id)}')" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold whitespace-nowrap transition-all ${
+      <button type="button" onclick="ttSelectClass('${escapeJsAttr(cls.id)}')" class="shrink-0 h-[36px] inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-bold whitespace-nowrap transition-all ${
         isAct
           ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
           : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-brand-400'
       }">
         <span>${escapeHtml(cls.name)}</span>
-        <span class="px-1.5 py-0.5 rounded-md text-[11px] font-bold ${
+        <span class="px-1.5 py-0.5 rounded-md text-[11px] leading-none font-bold ${
           isAct
             ? (allDone ? 'bg-emerald-400/30 text-white' : 'bg-brand-700/80 text-brand-100')
             : (allDone ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300')
@@ -592,30 +592,32 @@ function renderTTCallsView() {
   container.innerHTML = `
     <!-- 頂部控制卡：期別 + 第1/2次切換 + 匯入/匯出 -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 space-y-3 shadow-2xs">
-      <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5">
         <div class="flex items-center gap-2 flex-wrap">
-          <select onchange="ttSwitchTerm(this.value)" class="h-[36px] rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
-            ${tt.terms.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === term.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
-          </select>
-          <button type="button" onclick="ttOpenNewTermModal()" class="h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">＋新學期</button>
+          <div class="relative inline-flex items-center h-[38px]">
+            <select onchange="ttSwitchTerm(this.value)" class="tt-select h-[38px] rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 pl-3 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
+              ${tt.terms.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === term.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
+            </select>
+          </div>
+          <button type="button" onclick="ttOpenNewTermModal()" class="h-[38px] inline-flex items-center justify-center px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap">＋新學期</button>
 
           <!-- 第1次 / 第2次切換 -->
-          <div class="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
-            <button type="button" onclick="ttSwitchRound(1)" class="px-3 py-1 rounded-lg text-xs font-bold transition ${round === 1 ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'}">第 1 次 · 期中</button>
-            <button type="button" onclick="ttSwitchRound(2)" class="px-3 py-1 rounded-lg text-xs font-bold transition ${round === 2 ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'}">第 2 次 · 期末</button>
+          <div class="inline-flex items-center h-[38px] p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
+            <button type="button" onclick="ttSwitchRound(1)" class="h-full inline-flex items-center px-3 rounded-lg text-xs font-bold whitespace-nowrap transition ${round === 1 ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'}">第 1 次 · 期中</button>
+            <button type="button" onclick="ttSwitchRound(2)" class="h-full inline-flex items-center px-3 rounded-lg text-xs font-bold whitespace-nowrap transition ${round === 2 ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'}">第 2 次 · 期末</button>
           </div>
         </div>
 
-        <div class="flex items-center gap-2 flex-wrap">
-          <button type="button" onclick="ttOpenImportModal()" class="h-[36px] px-3 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 text-xs font-bold hover:bg-brand-100 dark:hover:bg-brand-900/40">📥 匯入舊檔 / 備忘錄</button>
-          <button type="button" onclick="ttExportDirectorExcel()" ${!activeCls ? 'disabled' : ''} class="h-[36px] px-3.5 rounded-xl bg-slate-900 dark:bg-brand-600 hover:bg-slate-800 dark:hover:bg-brand-500 text-white text-xs font-bold shadow-xs disabled:opacity-40">📄 匯出第 ${round} 次主任 Excel</button>
+        <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+          <button type="button" onclick="ttOpenImportModal()" class="h-[38px] inline-flex items-center justify-center px-3 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 text-xs font-bold whitespace-nowrap hover:bg-brand-100 dark:hover:bg-brand-900/40">📥 匯入舊檔 / 備忘錄</button>
+          <button type="button" onclick="ttExportDirectorExcel()" ${!activeCls ? 'disabled' : ''} class="h-[38px] inline-flex items-center justify-center px-3.5 rounded-xl border border-slate-900 dark:border-brand-600 bg-slate-900 dark:bg-brand-600 hover:bg-slate-800 dark:hover:bg-brand-500 text-white text-xs font-bold whitespace-nowrap shadow-xs disabled:opacity-40">📄 匯出第 ${round} 次 Excel</button>
         </div>
       </div>
 
-      <!-- 班級膠囊（與請假補課共用名單） -->
+      <!-- 班級膠囊（與請假補課共用名單，統一 36px 高度） -->
       <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar md:flex-wrap pb-0.5">
         ${classTabsHtml || '<span class="text-xs text-slate-400">尚未建立班級，請到「班級與名單」新增，或點上方「匯入舊檔」直接建立。</span>'}
-        <button type="button" onclick="switchTab('settings')" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:border-brand-400 hover:text-brand-600">⚙️ 管理名單</button>
+        <button type="button" onclick="switchTab('settings')" class="shrink-0 h-[36px] inline-flex items-center justify-center gap-1 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:border-brand-400 hover:text-brand-600 whitespace-nowrap">⚙️ 管理名單</button>
       </div>
     </div>
 
@@ -705,13 +707,15 @@ function renderTTCallsView() {
       </div>
     `}
 
-    <!-- 手機版全螢幕編輯抽屜 -->
+    <!-- 手機版全螢幕編輯抽屜（!mt-0 避免被 space-y-4 推出頂部縫隙，鎖定高度固定頂底列） -->
     ${ttMobileEditorOpen && activeCls && ttSelectedStudentName ? `
-      <div id="tt-mobile-editor-sheet" class="fixed inset-0 z-50 lg:hidden bg-slate-50 dark:bg-slate-950 overflow-y-auto">
+      <div id="tt-mobile-editor-sheet" class="fixed inset-0 !mt-0 z-50 lg:hidden h-[100dvh] bg-white dark:bg-slate-900 flex flex-col overflow-hidden">
         ${renderTTEditorHtml(activeCls, term, round, ttSelectedStudentName, true)}
       </div>
     ` : ''}
   `;
+  // 手機編輯器開啟時鎖住底層頁面捲動，避免雙捲軸
+  document.body.style.overflow = (ttMobileEditorOpen && activeCls && ttSelectedStudentName && window.innerWidth < 1024) ? 'hidden' : '';
 }
 
 function renderTTStudentCardsHtml(activeCls, term, round, filteredStudents) {
@@ -830,48 +834,48 @@ function renderTTEditorHtml(activeCls, term, round, studentName, isMobile) {
   ` : '';
 
   return `
-    <div class="flex flex-col ${isMobile ? 'min-h-screen' : 'max-h-[calc(100vh-8.5rem)] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm'} bg-white dark:bg-slate-900 overflow-hidden">
-      <!-- 編輯器頂部 -->
-      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900 sticky top-0 z-10">
+    <div class="flex flex-col ${isMobile ? 'h-full' : 'max-h-[calc(100vh-8.5rem)] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm'} bg-white dark:bg-slate-900 overflow-hidden">
+      <!-- 編輯器頂部（固定不捲動） -->
+      <div class="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900">
         <div class="flex items-center gap-2.5 min-w-0">
-          ${isMobile ? `<button type="button" onclick="ttCloseMobileEditor()" class="p-1.5 -ml-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 text-base font-bold">←</button>` : ''}
+          ${isMobile ? `<button type="button" onclick="ttCloseMobileEditor()" class="w-8 h-8 -ml-1 rounded-lg inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 text-base font-bold shrink-0">←</button>` : ''}
           <span class="w-7 h-7 rounded-lg bg-brand-600 text-white text-xs font-bold inline-flex items-center justify-center shrink-0">${String(stuIdx + 1).padStart(2, '0')}</span>
           <div class="min-w-0">
             <div class="text-base font-extrabold truncate">${escapeHtml(studentName)}</div>
             <div class="text-[11px] text-slate-500 dark:text-slate-400">第 ${round} 次電訪 · ${examLabel}階段</div>
           </div>
         </div>
-        <button type="button" onclick="ttToggleCompleted()" class="px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+        <button type="button" onclick="ttToggleCompleted()" class="shrink-0 h-[34px] inline-flex items-center px-3 rounded-full text-xs font-bold border whitespace-nowrap transition ${
           rec.completed
             ? 'bg-emerald-600 text-white border-emerald-600'
             : st === 'prepped'
             ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
             : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
-        }">${rec.completed ? '✓ 已完成' : (st === 'prepped' ? '已備好 · 點此完成' : '標記完成')}</button>
+        }">${rec.completed ? '✓ 已完成' : (st === 'prepped' ? '已備好 · 標記完成' : '標記完成')}</button>
       </div>
 
       <!-- 內容捲動區 -->
-      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+      <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
         ${makeupAlertHtml}
         ${tt1RefHtml}
 
         <!-- 1. 聯絡方式與日期時間 -->
         <div class="space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">1. 聯絡方式與時間（電訪前可留空）</span>
-            <button type="button" onclick="ttStampNow()" class="px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 text-xs font-bold">⚡ 一鍵填入現在時間</button>
+            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">1. 聯絡方式與時間</span>
+            <button type="button" onclick="ttStampNow()" class="shrink-0 h-[30px] inline-flex items-center px-2.5 rounded-lg bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 text-xs font-bold whitespace-nowrap">⚡ 填入現在時間</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="ttSetField('contactMethod','phone')" class="py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+            <button type="button" onclick="ttSetField('contactMethod','phone')" class="h-[42px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition ${
               rec.contactMethod === 'phone'
                 ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
                 : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-            }">📞 電訪 <span class="text-[10px] opacity-80">(表格留空)</span></button>
-            <button type="button" onclick="ttSetField('contactMethod','in_person')" class="py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+            }">📞 電訪 <span class="text-[10px] opacity-80">(留空)</span></button>
+            <button type="button" onclick="ttSetField('contactMethod','in_person')" class="h-[42px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition ${
               rec.contactMethod === 'in_person'
                 ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
                 : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-            }">🤝 面談 <span class="text-[10px] opacity-80">(填「面談」)</span></button>
+            }">🤝 面談 <span class="text-[10px] opacity-80">(填面談)</span></button>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -887,9 +891,9 @@ function renderTTEditorHtml(activeCls, term, round, studentName, isMobile) {
 
         <!-- 2. 期中/期末口試與筆試分數 -->
         <div class="rounded-xl border border-brand-200 dark:border-brand-800/70 bg-brand-50/40 dark:bg-brand-950/25 p-3.5 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-brand-800 dark:text-brand-300">2. ${examLabel}成績（匯出自動排在主動告知第一行）</span>
-            <span class="text-[11px] text-brand-600/80 dark:text-brand-400">留空不顯示</span>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-brand-800 dark:text-brand-300">2. ${examLabel}成績（自動排在第一行）</span>
+            <span class="shrink-0 text-[11px] text-brand-600/80 dark:text-brand-400 whitespace-nowrap">留空不顯示</span>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -908,16 +912,16 @@ function renderTTEditorHtml(activeCls, term, round, studentName, isMobile) {
 
         <!-- 3. A. 主動告知家長部份 -->
         <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">3. A. 主動告知家長部份（點選快速組合）</span>
-            <button type="button" onclick="ttOpenPhraseModal()" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">自訂常用語</button>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">3. A. 主動告知家長部份</span>
+            <button type="button" onclick="ttOpenPhraseModal()" class="shrink-0 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline whitespace-nowrap">自訂常用語</button>
           </div>
-          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div class="flex flex-wrap gap-1.5">
             ${aCats.map(c => `
-              <button type="button" onclick="ttSelectPhraseCat('${c.key}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
+              <button type="button" onclick="ttSelectPhraseCat('${c.key}')" class="h-[32px] inline-flex items-center px-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
                 ttActivePhraseCat === c.key
-                  ? 'bg-slate-900 dark:bg-brand-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  ? 'bg-slate-900 dark:bg-brand-600 text-white shadow-2xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
               }">${c.label}</button>
             `).join('')}
           </div>
@@ -959,11 +963,11 @@ function renderTTEditorHtml(activeCls, term, round, studentName, isMobile) {
         </div>
       </div>
 
-      <!-- 底部上下位快速切換 -->
-      <div class="flex items-center justify-between px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900 sticky bottom-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <button type="button" onclick="ttStepStudent(-1)" ${stuIdx <= 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold disabled:opacity-40">← 上一位</button>
+      <!-- 底部上下位快速切換（固定不捲動、等高對齊） -->
+      <div class="shrink-0 flex items-center justify-between px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <button type="button" onclick="ttStepStudent(-1)" ${stuIdx <= 0 ? 'disabled' : ''} class="h-[38px] min-w-[88px] inline-flex items-center justify-center px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold whitespace-nowrap disabled:opacity-40">← 上一位</button>
         <span class="text-xs font-semibold text-slate-500">${stuIdx + 1} / ${students.length}</span>
-        <button type="button" onclick="ttStepStudent(1)" ${stuIdx >= students.length - 1 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold disabled:opacity-40">下一位 →</button>
+        <button type="button" onclick="ttStepStudent(1)" ${stuIdx >= students.length - 1 ? 'disabled' : ''} class="h-[38px] min-w-[88px] inline-flex items-center justify-center px-3.5 rounded-xl border border-brand-600 bg-brand-600 text-white text-xs font-bold whitespace-nowrap disabled:opacity-40">下一位 →</button>
       </div>
     </div>
   `;
