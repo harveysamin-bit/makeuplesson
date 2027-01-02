@@ -1,11 +1,11 @@
 {
-  "name": "學生請假與補課進度追蹤（級數課綱版）",
-  "short_name": "補課追蹤",
-  "description": "同級數共用課綱・學生請假與補課進度追蹤工具",
+  "name": "補課與電訪追蹤",
+  "short_name": "補課電訪",
+  "description": "同級數共用課綱・學生請假補課與每期電訪紀錄工作台",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#4f46e5",
+  "background_color": "#F7F9FB",
+  "theme_color": "#163F6B",
   "lang": "zh-Hant",
   "icons": [
     {

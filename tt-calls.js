@@ -200,30 +200,30 @@ const TT_TIER_META = {
   weak: {
     label: '弱',
     fullLabel: '弱｜待加強',
-    badgeClass: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
-    idleClass: 'bg-rose-50/75 dark:bg-rose-950/25 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800/70 hover:border-rose-400',
-    activeClass: 'bg-rose-600 text-white border-rose-600 shadow-xs'
+    badgeClass: 'bg-[#FFF1F2] dark:bg-rose-950/60 text-[#BE123C] dark:text-rose-300 border-[#FECDD3] dark:border-rose-800',
+    idleClass: 'bg-[#FFF8F8] dark:bg-rose-950/20 text-[#881337] dark:text-rose-200 border-[#FECDD3] dark:border-rose-800/60 hover:border-[#FB7185]',
+    activeClass: 'bg-[#BE123C] text-white border-[#BE123C]'
   },
   mid: {
     label: '中',
     fullLabel: '中｜普通穩定',
-    badgeClass: 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
-    idleClass: 'bg-sky-50/75 dark:bg-sky-950/25 text-sky-900 dark:text-sky-200 border-sky-200 dark:border-sky-800/70 hover:border-sky-400',
-    activeClass: 'bg-sky-600 text-white border-sky-600 shadow-xs'
+    badgeClass: 'bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border-brand-200 dark:border-brand-800',
+    idleClass: 'bg-brand-50/60 dark:bg-brand-950/25 text-brand-800 dark:text-brand-200 border-brand-200/80 dark:border-brand-800/70 hover:border-brand-400',
+    activeClass: 'bg-brand-600 text-white border-brand-600'
   },
   strong: {
     label: '強',
     fullLabel: '強｜良好優良',
-    badgeClass: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-    idleClass: 'bg-emerald-50/75 dark:bg-emerald-950/25 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70 hover:border-emerald-400',
-    activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+    badgeClass: 'bg-[#F0FDF4] dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-300 border-[#BBF7D0] dark:border-emerald-800',
+    idleClass: 'bg-[#F6FEF9] dark:bg-emerald-950/20 text-[#14532D] dark:text-emerald-200 border-[#BBF7D0] dark:border-emerald-800/60 hover:border-[#4ADE80]',
+    activeClass: 'bg-[#15803D] text-white border-[#15803D]'
   },
   custom: {
     label: '自訂',
     fullLabel: '其他／自訂',
     badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700',
     idleClass: 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-brand-400',
-    activeClass: 'bg-brand-600 text-white border-brand-600 shadow-xs'
+    activeClass: 'bg-brand-600 text-white border-brand-600'
   }
 };
 
@@ -697,94 +697,100 @@ function renderTTCallsView() {
   const meta = activeCls ? getTTClassMeta(activeCls, activeLevel) : { classCode: '', teacher: '', ta: '' };
 
   container.innerHTML = `
-    <!-- 頂部控制卡：先選班級（各班獨立級數與進度），再選該班級數與第1/2次 -->
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 space-y-3 shadow-2xs">
+    <!-- 頂部控制卡：清爽日系純白底＋1px 細框線＋深海藍主操作 -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
       <!-- 班級膠囊（與請假補課共用名單，統一 36px 高度） -->
       <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar md:flex-wrap pb-0.5">
-        ${classTabsHtml || '<span class="text-xs text-slate-400">尚未建立班級，請到「班級與名單」新增，或點下方「匯入舊檔」直接建立。</span>'}
-        <button type="button" onclick="switchTab('settings')" class="shrink-0 h-[36px] inline-flex items-center justify-center gap-1 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:border-brand-400 hover:text-brand-600 whitespace-nowrap">⚙️ 管理名單</button>
+        ${classTabsHtml || '<span class="text-xs text-slate-400">尚未建立班級，請至「班級與名單」新增或匯入舊檔。</span>'}
+        <button type="button" onclick="switchTab('settings')" class="shrink-0 h-[36px] inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:border-brand-500 hover:text-brand-600 whitespace-nowrap transition-colors">管理名單</button>
       </div>
 
       <!-- 該班專屬：級數切換 + 新增級數 + 第1/2次切換 + 匯入/匯出 -->
-      <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+      <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
         <div class="flex items-center gap-2 flex-wrap">
           ${activeCls ? `
-            <select onchange="ttSwitchClassLevel(this.value)" class="h-[38px] py-[9px] leading-4 sm:py-[10px] rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
+            <select onchange="ttSwitchClassLevel(this.value)" class="h-[38px] py-[9px] leading-4 sm:py-[10px] rounded-xl bg-brand-50/70 dark:bg-slate-800 border border-brand-200/80 dark:border-slate-700 px-3 text-xs font-bold text-brand-900 dark:text-slate-100 outline-none focus:border-brand-600">
               ${classLevels.map(lvl => `<option value="${escapeHtml(lvl)}" ${lvl === activeLevel ? 'selected' : ''}>${escapeHtml(lvl)}${lvl === activeCls.level ? '（目前）' : ''}</option>`).join('')}
             </select>
-            <button type="button" onclick="ttOpenNewLevelModal()" class="h-[38px] inline-flex items-center justify-center px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap">＋新增級數</button>
+            <button type="button" onclick="ttOpenNewLevelModal()" class="h-[38px] inline-flex items-center justify-center px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-brand-400 hover:text-brand-700 whitespace-nowrap transition-colors">＋新增級數</button>
 
             <!-- 第1次 / 第2次切換（各班獨立記憶） -->
-            <div class="inline-flex items-center h-[38px] p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
-              <button type="button" onclick="ttSwitchRound(1)" class="h-full inline-flex items-center px-3 rounded-lg text-xs font-bold whitespace-nowrap transition ${round === 1 ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'}">第 1 次 · 期中</button>
-              <button type="button" onclick="ttSwitchRound(2)" class="h-full inline-flex items-center px-3 rounded-lg text-xs font-bold whitespace-nowrap transition ${round === 2 ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'}">第 2 次 · 期末</button>
+            <div class="inline-flex items-center h-[38px] p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
+              <button type="button" onclick="ttSwitchRound(1)" class="h-full inline-flex items-center px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${round === 1 ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-brand-700'}">第 1 次 · 期中</button>
+              <button type="button" onclick="ttSwitchRound(2)" class="h-full inline-flex items-center px-3 rounded-lg text-xs font-bold whitespace-nowrap transition-colors ${round === 2 ? 'bg-brand-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-brand-700'}">第 2 次 · 期末</button>
             </div>
           ` : ''}
         </div>
 
         <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-          <button type="button" onclick="ttOpenImportModal()" class="h-[38px] inline-flex items-center justify-center px-3 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 text-xs font-bold whitespace-nowrap hover:bg-brand-100 dark:hover:bg-brand-900/40">📥 匯入舊檔 / 備忘錄</button>
-          <button type="button" onclick="ttExportDirectorExcel()" ${!activeCls ? 'disabled' : ''} class="h-[38px] inline-flex items-center justify-center px-3.5 rounded-xl border border-slate-900 dark:border-brand-600 bg-slate-900 dark:bg-brand-600 hover:bg-slate-800 dark:hover:bg-brand-500 text-white text-xs font-bold whitespace-nowrap shadow-xs disabled:opacity-40">📄 匯出第 ${round} 次 Excel</button>
+          <button type="button" onclick="ttOpenImportModal()" class="h-[38px] inline-flex items-center justify-center gap-1.5 px-3 rounded-xl border border-brand-200 dark:border-brand-800 bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-300 text-xs font-bold whitespace-nowrap hover:bg-brand-50 dark:hover:bg-brand-950/40 transition-colors">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12"/></svg>
+            <span>匯入舊檔 / 備忘錄</span>
+          </button>
+          <button type="button" onclick="ttExportDirectorExcel()" ${!activeCls ? 'disabled' : ''} class="h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl border border-brand-600 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold whitespace-nowrap transition-colors disabled:opacity-40">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/></svg>
+            <span>匯出第 ${round} 次 Excel</span>
+          </button>
         </div>
       </div>
     </div>
 
     ${!activeCls ? `
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-3">
-        <div class="text-base font-bold">目前還沒有班級名單</div>
-        <p class="text-xs text-slate-500 dark:text-slate-400">請點「匯入舊檔 / 備忘錄」直接匯入原本的電訪 .xls，或到「班級與名單」新增班級（兩邊名單會自動共用！）。</p>
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 text-center space-y-3">
+        <div class="text-base font-bold text-brand-900 dark:text-slate-100">目前還沒有班級名單</div>
+        <p class="text-xs text-slate-500 dark:text-slate-400">請點上方「匯入舊檔 / 備忘錄」匯入原本的電訪 .xls，或到「班級與名單」新增班級。</p>
       </div>
     ` : `
       <!-- 班級進度、表頭設定與搜尋篩選 -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 space-y-3">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 flex-wrap">
-            <h2 class="text-sm sm:text-base font-extrabold">${escapeHtml(activeCls.name)}</h2>
-            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800">${escapeHtml(activeLevel)}</span>
-            ${meta.teacher ? `<span class="text-xs text-slate-500 dark:text-slate-400">Teacher: ${escapeHtml(meta.teacher)}</span>` : ''}
-            ${meta.ta ? `<span class="text-xs text-slate-500 dark:text-slate-400">TA: ${escapeHtml(meta.ta)}</span>` : ''}
+            <h2 class="text-sm sm:text-[15px] font-bold text-brand-900 dark:text-slate-100">${escapeHtml(activeCls.name)}</h2>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800">${escapeHtml(activeLevel)}</span>
+            ${meta.teacher ? `<span class="text-xs text-slate-500 dark:text-slate-400">Teacher ${escapeHtml(meta.teacher)}</span>` : ''}
+            ${meta.ta ? `<span class="text-xs text-slate-500 dark:text-slate-400">TA ${escapeHtml(meta.ta)}</span>` : ''}
           </div>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="ttToggleMetaPanel()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">📝 Excel 表頭設定</button>
-            <button type="button" onclick="ttOpenPhraseModal()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">✨ 常用語庫</button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="ttToggleMetaPanel()" class="h-[32px] inline-flex items-center px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-brand-400 hover:text-brand-700 transition-colors">表頭設定</button>
+            <button type="button" onclick="ttOpenPhraseModal()" class="h-[32px] inline-flex items-center px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-brand-400 hover:text-brand-700 transition-colors">常用語庫</button>
           </div>
         </div>
 
         ${ttMetaPanelOpen ? `
-          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
+          <div class="p-3 rounded-xl bg-[#F7F9FB] dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-700 dark:text-slate-200">「${escapeHtml(activeLevel)}」匯出 Excel 表頭（留空則印出後手寫）</span>
+              <span class="text-xs font-bold text-brand-900 dark:text-slate-200">「${escapeHtml(activeLevel)}」Excel 表頭（留空則印出後手寫）</span>
               <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                 <input type="checkbox" ${tt.autoFillHeader ? 'checked' : ''} onchange="ttToggleAutoFillHeader(this.checked)" class="rounded text-brand-600" />
                 自動填入表頭
               </label>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input type="text" placeholder="Class Code (如 ${escapeHtml(activeLevel)})" value="${escapeHtml(meta.classCode)}" oninput="ttUpdateClassMeta('classCode', this.value)" class="h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs" />
-              <input type="text" placeholder="外師 Teacher (選填)" value="${escapeHtml(meta.teacher)}" oninput="ttUpdateClassMeta('teacher', this.value)" class="h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs" />
-              <input type="text" placeholder="助教 TA (選填)" value="${escapeHtml(meta.ta)}" oninput="ttUpdateClassMeta('ta', this.value)" class="h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs" />
+              <input type="text" placeholder="Class Code (如 ${escapeHtml(activeLevel)})" value="${escapeHtml(meta.classCode)}" oninput="ttUpdateClassMeta('classCode', this.value)" class="h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs outline-none focus:border-brand-500" />
+              <input type="text" placeholder="外師 Teacher (選填)" value="${escapeHtml(meta.teacher)}" oninput="ttUpdateClassMeta('teacher', this.value)" class="h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs outline-none focus:border-brand-500" />
+              <input type="text" placeholder="助教 TA (選填)" value="${escapeHtml(meta.ta)}" oninput="ttUpdateClassMeta('ta', this.value)" class="h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs outline-none focus:border-brand-500" />
             </div>
           </div>
         ` : ''}
 
         <!-- 進度條 -->
-        <div id="tt-progress-wrap" class="space-y-1">
-          <div class="flex items-center justify-between text-xs">
-            <span class="font-semibold text-slate-700 dark:text-slate-200">
-              ${escapeHtml(activeLevel)} · 第 ${round} 次電訪進度：<span class="text-emerald-600 dark:text-emerald-400 font-bold">${doneStu} / ${totalStu}</span> 已完成
-              ${preppedStu > 0 ? `<span class="text-amber-600 dark:text-amber-400 ml-1.5">（另有 ${preppedStu} 位已備好小抄）</span>` : ''}
+        <div id="tt-progress-wrap" class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs tabular-nums">
+            <span class="font-medium text-slate-600 dark:text-slate-300">
+              ${escapeHtml(activeLevel)} · 第 ${round} 次電訪進度：<span class="text-brand-800 dark:text-brand-300 font-bold">${doneStu} / ${totalStu}</span> 已完成
+              ${preppedStu > 0 ? `<span class="text-amber-700 dark:text-amber-400 ml-1.5">（另 ${preppedStu} 位已備好小抄）</span>` : ''}
             </span>
-            <span class="font-extrabold text-brand-600 dark:text-brand-400">${pct}%</span>
+            <span class="font-bold text-brand-700 dark:text-brand-300">${pct}%</span>
           </div>
-          <div class="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
-            <div class="bg-emerald-500 transition-all duration-300" style="width:${donePct}%"></div>
+          <div class="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+            <div class="bg-brand-600 transition-all duration-300" style="width:${donePct}%"></div>
             <div class="bg-amber-400 transition-all duration-300" style="width:${preppedPct}%"></div>
           </div>
         </div>
 
         <!-- 搜尋與篩選 -->
         <div class="flex flex-wrap items-center gap-2">
-          <input type="text" id="tt-search-input" placeholder="搜尋學生姓名…" value="${escapeHtml(ttSearchQuery)}" oninput="ttOnSearch(this.value)" class="flex-1 min-w-[140px] h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 text-xs outline-none focus:border-brand-500" />
+          <input type="text" id="tt-search-input" placeholder="搜尋學生姓名…" value="${escapeHtml(ttSearchQuery)}" oninput="ttOnSearch(this.value)" class="flex-1 min-w-[140px] h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F7F9FB] dark:bg-slate-800 px-3 text-xs outline-none focus:bg-white focus:border-brand-500 transition-colors" />
           <div class="flex items-center gap-1">
             ${[
               { id: 'all', label: '全部' },
@@ -792,10 +798,10 @@ function renderTTCallsView() {
               { id: 'prepped', label: '已備課' },
               { id: 'done', label: '已完成' }
             ].map(f => `
-              <button type="button" onclick="ttSetFilter('${f.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              <button type="button" onclick="ttSetFilter('${f.id}')" class="h-[34px] inline-flex items-center px-2.5 rounded-lg text-xs font-semibold transition-colors ${
                 ttFilterMode === f.id
-                  ? 'bg-slate-900 dark:bg-brand-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700'
               }">${f.label}</button>
             `).join('')}
           </div>
@@ -871,16 +877,16 @@ function renderTTStudentCardsHtml(activeCls, levelName, round, filteredStudents)
             <span class="w-6 h-6 rounded-lg text-[11px] font-bold inline-flex items-center justify-center shrink-0 ${numClass}">${idx + 1}</span>
             <span class="font-bold text-sm truncate">${escapeHtml(name)}</span>
             ${rec.contactMethod === 'in_person'
-              ? '<span class="text-[11px] px-1.5 py-0.5 rounded bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold">🤝 面談</span>'
-              : (rec.date ? '<span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">📞 電訪</span>' : '')
+              ? '<span class="text-[11px] px-1.5 py-0.5 rounded bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold">面談</span>'
+              : (rec.date ? '<span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">電訪</span>' : '')
             }
-            ${rec.date ? `<span class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">${escapeHtml(rec.date)} ${escapeHtml(rec.time)}</span>` : ''}
+            ${rec.date ? `<span class="text-[11px] text-slate-500 dark:text-slate-400 font-medium tabular-nums">${escapeHtml(rec.date)} ${escapeHtml(rec.time)}</span>` : ''}
           </div>
           ${badgeHtml}
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          ${scoreStr ? `<span class="text-[11px] font-semibold text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/50 px-2 py-0.5 rounded-md">${escapeHtml(scoreStr)}</span>` : ''}
-          ${pendingMakeups.length > 0 ? `<span class="text-[11px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded-md">⚠️ 尚有 ${pendingMakeups.length} 堂未補課</span>` : ''}
+          ${scoreStr ? `<span class="text-[11px] font-semibold tabular-nums text-brand-800 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/50 px-2 py-0.5 rounded-md">${escapeHtml(scoreStr)}</span>` : ''}
+          ${pendingMakeups.length > 0 ? `<span class="text-[11px] font-semibold tabular-nums text-[#BE123C] dark:text-rose-300 bg-[#FFF1F2] dark:bg-rose-950/40 px-2 py-0.5 rounded-md">未補課 ${pendingMakeups.length} 堂</span>` : ''}
         </div>
         ${rec.notesA ? `<p class="text-xs text-slate-600 dark:text-slate-400 line-clamp-1">${escapeHtml(rec.notesA.replace(/\n/g, ' · '))}</p>` : ''}
         ${rec.notesB ? `<p class="text-[11px] text-emerald-700 dark:text-emerald-400 line-clamp-1">家長：${escapeHtml(rec.notesB)}</p>` : ''}
@@ -909,12 +915,12 @@ function renderTTEditorHtml(activeCls, levelName, round, studentName, isMobile) 
   const parentPhrases = (tt.phrases && tt.phrases.parent) || [];
 
   const makeupAlertHtml = pendingMakeups.length > 0 ? `
-    <div class="rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 p-3 space-y-1.5">
+    <div class="rounded-xl border border-rose-200/80 dark:border-rose-800/70 bg-[#FFF8F8] dark:bg-rose-950/30 p-3 space-y-1.5">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-bold text-rose-700 dark:text-rose-300">📌 補課追蹤連動提醒：尚有 ${pendingMakeups.length} 堂未補課</span>
-        <button type="button" onclick="ttAppendMakeupReminder()" class="px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[11px] font-bold hover:bg-rose-700">＋加入告知事項</button>
+        <span class="text-xs font-bold text-[#BE123C] dark:text-rose-300">尚有 ${pendingMakeups.length} 堂未補課</span>
+        <button type="button" onclick="ttAppendMakeupReminder()" class="shrink-0 h-[28px] inline-flex items-center px-2.5 rounded-lg bg-[#BE123C] text-white text-[11px] font-bold hover:bg-rose-700 whitespace-nowrap">＋加入告知事項</button>
       </div>
-      <div class="text-xs text-rose-800/90 dark:text-rose-200/90 space-y-0.5">
+      <div class="text-xs text-rose-900/80 dark:text-rose-200/90 space-y-0.5 tabular-nums">
         ${pendingMakeups.slice(0, 4).map(r => `
           <div>• ${escapeHtml(r.lesson || '未填課次')}（${escapeHtml(r.date || '')} 請假）— ${r.status === 'scheduled' ? `已排 ${escapeHtml(r.makeupDate || '')} ${escapeHtml(r.makeupTime || '')}` : '尚未安排補課'}</div>
         `).join('')}
@@ -923,150 +929,150 @@ function renderTTEditorHtml(activeCls, levelName, round, studentName, isMobile) 
   ` : '';
 
   const tt1RefHtml = round === 2 && (tt1Rec.notesA || tt1Rec.oralScore || tt1Rec.writtenScore || tt1Rec.notesB) ? `
-    <div class="rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/60 dark:bg-indigo-950/30 overflow-hidden">
-      <div class="flex flex-wrap items-center justify-between gap-1.5 px-3 py-2 bg-indigo-100/70 dark:bg-indigo-900/40">
-        <button type="button" onclick="ttToggleTT1Ref()" class="text-xs font-bold text-indigo-900 dark:text-indigo-200">
+    <div class="rounded-xl border border-brand-200 dark:border-brand-800/70 bg-brand-50/50 dark:bg-brand-950/30 overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-1.5 px-3 py-2 bg-brand-100/60 dark:bg-brand-900/40">
+        <button type="button" onclick="ttToggleTT1Ref()" class="text-xs font-bold text-brand-900 dark:text-brand-200">
           ${ttShowTT1Ref ? '▾' : '▸'} 第 1 次電訪紀錄對照 ${tt1Rec.date ? `(${escapeHtml(tt1Rec.date)})` : ''}
         </button>
         <div class="flex items-center gap-1.5">
-          <button type="button" onclick="ttCopyFromTT1()" class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-700 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">帶入評語微調</button>
-          <button type="button" onclick="ttTogglePhrase('與前半期狀況相異不大')" class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[11px] font-semibold">＋與前半期相異不大</button>
+          <button type="button" onclick="ttCopyFromTT1()" class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-brand-200 dark:border-brand-700 text-[11px] font-semibold text-brand-700 dark:text-brand-300">帶入評語微調</button>
+          <button type="button" onclick="ttTogglePhrase('與前半期狀況相異不大')" class="px-2 py-0.5 rounded-md bg-brand-600 text-white text-[11px] font-semibold">＋與前半期相異不大</button>
         </div>
       </div>
       ${ttShowTT1Ref ? `
         <div class="px-3 py-2.5 text-xs space-y-1 text-slate-700 dark:text-slate-300">
-          ${(tt1Rec.oralScore || tt1Rec.writtenScore) ? `<div class="font-bold text-indigo-700 dark:text-indigo-300">${escapeHtml(formatTTScoreLine(1, tt1Rec.oralScore, tt1Rec.writtenScore))}</div>` : ''}
+          ${(tt1Rec.oralScore || tt1Rec.writtenScore) ? `<div class="font-bold text-brand-700 dark:text-brand-300">${escapeHtml(formatTTScoreLine(1, tt1Rec.oralScore, tt1Rec.writtenScore))}</div>` : ''}
           ${tt1Rec.notesA ? `<div class="whitespace-pre-line leading-relaxed">${escapeHtml(tt1Rec.notesA)}</div>` : ''}
-          ${tt1Rec.notesB ? `<div class="pt-1 border-t border-indigo-200/60 dark:border-indigo-800/50 text-slate-500 dark:text-slate-400"><b>家長意見：</b>${escapeHtml(tt1Rec.notesB)}</div>` : ''}
+          ${tt1Rec.notesB ? `<div class="pt-1 border-t border-brand-200/60 dark:border-brand-800/50 text-slate-500 dark:text-slate-400"><b>家長意見：</b>${escapeHtml(tt1Rec.notesB)}</div>` : ''}
         </div>
       ` : ''}
     </div>
   ` : '';
 
   return `
-    <div class="flex flex-col ${isMobile ? 'h-full' : 'max-h-[calc(100vh-8.5rem)] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm'} bg-white dark:bg-slate-900 overflow-hidden">
+    <div class="flex flex-col ${isMobile ? 'h-full' : 'max-h-[calc(100vh-8.5rem)] rounded-2xl border border-slate-200/80 dark:border-slate-800'} bg-white dark:bg-slate-900 overflow-hidden">
       <!-- 編輯器頂部（固定不捲動） -->
-      <div class="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900">
+      <div class="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div class="flex items-center gap-2.5 min-w-0">
-          ${isMobile ? `<button type="button" onclick="ttCloseMobileEditor()" class="w-8 h-8 -ml-1 rounded-lg inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 text-base font-bold shrink-0">←</button>` : ''}
-          <span class="w-7 h-7 rounded-lg bg-brand-600 text-white text-xs font-bold inline-flex items-center justify-center shrink-0">${String(stuIdx + 1).padStart(2, '0')}</span>
+          ${isMobile ? `<button type="button" onclick="ttCloseMobileEditor()" class="w-8 h-8 -ml-1 rounded-lg inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 text-base font-bold shrink-0">←</button>` : ''}
+          <span class="w-7 h-7 rounded-lg bg-brand-600 text-white text-xs font-bold tabular-nums inline-flex items-center justify-center shrink-0">${stuIdx + 1}</span>
           <div class="min-w-0">
-            <div class="text-base font-extrabold truncate">${escapeHtml(studentName)}</div>
+            <div class="text-base font-bold text-brand-900 dark:text-slate-100 truncate">${escapeHtml(studentName)}</div>
             <div class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(levelName)} · 第 ${round} 次電訪 · ${examLabel}階段</div>
           </div>
         </div>
-        <button type="button" onclick="ttToggleCompleted()" class="shrink-0 h-[34px] inline-flex items-center px-3 rounded-full text-xs font-bold border whitespace-nowrap transition ${
+        <button type="button" onclick="ttToggleCompleted()" class="shrink-0 h-[34px] inline-flex items-center px-3 rounded-full text-xs font-bold border whitespace-nowrap transition-colors ${
           rec.completed
-            ? 'bg-emerald-600 text-white border-emerald-600'
+            ? 'bg-[#15803D] text-white border-[#15803D]'
             : st === 'prepped'
             ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
-            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-brand-500'
         }">${rec.completed ? '✓ 已完成' : (st === 'prepped' ? '已備好 · 標記完成' : '標記完成')}</button>
       </div>
 
       <!-- 內容捲動區 -->
-      <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
+      <div class="flex-1 min-h-0 overflow-y-auto p-4 space-y-5">
         ${makeupAlertHtml}
         ${tt1RefHtml}
 
-        <!-- 1. 聯絡方式與日期時間 -->
-        <div class="space-y-2">
+        <!-- 聯絡方式與日期時間 -->
+        <div class="space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">1. 聯絡方式與時間</span>
-            <button type="button" onclick="ttStampNow()" class="shrink-0 h-[30px] inline-flex items-center px-2.5 rounded-lg bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 text-xs font-bold whitespace-nowrap">⚡ 填入現在時間</button>
+            <span class="text-xs font-bold text-brand-900 dark:text-slate-200">聯絡方式與時間</span>
+            <button type="button" onclick="ttStampNow()" class="shrink-0 h-[30px] inline-flex items-center px-2.5 rounded-lg bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 text-xs font-semibold whitespace-nowrap hover:bg-brand-100 transition-colors">填入現在時間</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="ttSetField('contactMethod','phone')" class="h-[42px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition ${
+            <button type="button" onclick="ttSetField('contactMethod','phone')" class="h-[40px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
               rec.contactMethod === 'phone'
-                ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-            }">📞 電訪 <span class="text-[10px] opacity-80">(留空)</span></button>
-            <button type="button" onclick="ttSetField('contactMethod','in_person')" class="h-[42px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition ${
+                ? 'bg-brand-600 text-white border-brand-600'
+                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+            }">電訪 <span class="text-[10px] opacity-75">(表格留空)</span></button>
+            <button type="button" onclick="ttSetField('contactMethod','in_person')" class="h-[40px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
               rec.contactMethod === 'in_person'
-                ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-            }">🤝 面談 <span class="text-[10px] opacity-80">(填面談)</span></button>
+                ? 'bg-brand-600 text-white border-brand-600'
+                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+            }">面談 <span class="text-[10px] opacity-75">(填面談)</span></button>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">日期 (如 12/9)</label>
-              <input type="text" placeholder="12/9" value="${escapeHtml(rec.date)}" oninput="ttOnDateInput(this.value)" class="w-full h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm outline-none focus:border-brand-500" />
+              <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">日期（如 12/9）</label>
+              <input type="text" placeholder="12/9" value="${escapeHtml(rec.date)}" oninput="ttOnDateInput(this.value)" class="w-full h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F7F9FB] dark:bg-slate-800 px-3 text-sm tabular-nums outline-none focus:bg-white focus:border-brand-500 transition-colors" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">時間 (選填，如 19:30)</label>
-              <input type="text" placeholder="19:30" value="${escapeHtml(rec.time)}" oninput="ttOnTextInput('time', this.value)" class="w-full h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm outline-none focus:border-brand-500" />
+              <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">時間（選填，如 19:30）</label>
+              <input type="text" placeholder="19:30" value="${escapeHtml(rec.time)}" oninput="ttOnTextInput('time', this.value)" class="w-full h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F7F9FB] dark:bg-slate-800 px-3 text-sm tabular-nums outline-none focus:bg-white focus:border-brand-500 transition-colors" />
             </div>
           </div>
         </div>
 
-        <!-- 2. 期中/期末口試與筆試分數 -->
-        <div class="rounded-xl border border-brand-200 dark:border-brand-800/70 bg-brand-50/40 dark:bg-brand-950/25 p-3.5 space-y-2.5">
+        <!-- 期中/期末口試與筆試分數 -->
+        <div class="rounded-xl border border-brand-200/80 dark:border-brand-800/70 bg-brand-50/45 dark:bg-brand-950/25 p-3.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-brand-800 dark:text-brand-300">2. ${examLabel}成績（自動排在第一行）</span>
-            <span class="shrink-0 text-[11px] text-brand-600/80 dark:text-brand-400 whitespace-nowrap">留空不顯示</span>
+            <span class="text-xs font-bold text-brand-900 dark:text-brand-200">${examLabel}成績（自動排在第一行）</span>
+            <span class="shrink-0 text-[11px] text-slate-500 dark:text-brand-400 whitespace-nowrap">留空不顯示</span>
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[11px] font-semibold text-brand-900/70 dark:text-brand-200/80 mb-1">${examLabel}口試分數</label>
-              <input type="text" inputmode="decimal" placeholder="例如 95" value="${escapeHtml(rec.oralScore)}" oninput="ttOnTextInput('oralScore', this.value)" class="w-full h-[38px] rounded-xl border border-brand-200 dark:border-brand-800 bg-white dark:bg-slate-900 px-3 text-sm font-bold outline-none focus:border-brand-500" />
+              <label class="block text-[11px] font-medium text-brand-800/80 dark:text-brand-200/80 mb-1">${examLabel}口試分數</label>
+              <input type="text" inputmode="decimal" placeholder="例如 95" value="${escapeHtml(rec.oralScore)}" oninput="ttOnTextInput('oralScore', this.value)" class="w-full h-[38px] rounded-xl border border-brand-200 dark:border-brand-800 bg-white dark:bg-slate-900 px-3 text-sm font-bold tabular-nums outline-none focus:border-brand-600" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-brand-900/70 dark:text-brand-200/80 mb-1">${examLabel}筆試分數</label>
-              <input type="text" inputmode="decimal" placeholder="例如 92" value="${escapeHtml(rec.writtenScore)}" oninput="ttOnTextInput('writtenScore', this.value)" class="w-full h-[38px] rounded-xl border border-brand-200 dark:border-brand-800 bg-white dark:bg-slate-900 px-3 text-sm font-bold outline-none focus:border-brand-500" />
+              <label class="block text-[11px] font-medium text-brand-800/80 dark:text-brand-200/80 mb-1">${examLabel}筆試分數</label>
+              <input type="text" inputmode="decimal" placeholder="例如 92" value="${escapeHtml(rec.writtenScore)}" oninput="ttOnTextInput('writtenScore', this.value)" class="w-full h-[38px] rounded-xl border border-brand-200 dark:border-brand-800 bg-white dark:bg-slate-900 px-3 text-sm font-bold tabular-nums outline-none focus:border-brand-600" />
             </div>
           </div>
-          <div id="tt-score-preview-line" class="${scorePreview ? '' : 'hidden'} text-xs bg-white dark:bg-slate-900 border border-brand-200 dark:border-brand-800 rounded-lg px-2.5 py-1.5 text-brand-800 dark:text-brand-300 font-semibold">
-            自動帶入首行：<b>${escapeHtml(scorePreview)}</b>
+          <div id="tt-score-preview-line" class="${scorePreview ? '' : 'hidden'} text-xs bg-white dark:bg-slate-900 border border-brand-200 dark:border-brand-800 rounded-lg px-2.5 py-1.5 text-brand-800 dark:text-brand-300 font-medium tabular-nums">
+            自動帶入首行：<b class="font-bold">${escapeHtml(scorePreview)}</b>
           </div>
         </div>
 
-        <!-- 3. A. 主動告知家長部份 -->
-        <div class="space-y-2">
+        <!-- A. 主動告知家長部份 -->
+        <div class="space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">3. A. 主動告知家長部份</span>
+            <span class="text-xs font-bold text-brand-900 dark:text-slate-200">A. 主動告知家長部份</span>
             <button type="button" onclick="ttOpenPhraseModal()" class="shrink-0 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline whitespace-nowrap">自訂常用語</button>
           </div>
           <div class="flex flex-wrap gap-1.5">
             ${aCats.map(c => `
-              <button type="button" onclick="ttSelectPhraseCat('${c.key}')" class="h-[32px] inline-flex items-center px-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
+              <button type="button" onclick="ttSelectPhraseCat('${c.key}')" class="h-[32px] inline-flex items-center px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                 ttActivePhraseCat === c.key
-                  ? 'bg-slate-900 dark:bg-brand-600 text-white shadow-2xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700'
               }">${c.label}</button>
             `).join('')}
           </div>
           ${renderTTPhraseChipsAreaHtml(ttActivePhraseCat, activePhrases, selectedLines)}
-          <textarea id="tt-notes-a-input" rows="4" placeholder="點選上方常用語或自由輸入（上課與外師互動、作業、單字狀況…）" oninput="ttOnTextInput('notesA', this.value)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm leading-relaxed outline-none focus:border-brand-500">${escapeHtml(rec.notesA)}</textarea>
+          <textarea id="tt-notes-a-input" rows="4" placeholder="點選上方常用語或自由輸入（上課與外師互動、作業、單字狀況…）" oninput="ttOnTextInput('notesA', this.value)" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F7F9FB] dark:bg-slate-800 px-3 py-2.5 text-sm leading-relaxed outline-none focus:bg-white focus:border-brand-500 transition-colors">${escapeHtml(rec.notesA)}</textarea>
         </div>
 
-        <!-- 4. B. 訪談家長意見 -->
-        <div class="space-y-2">
-          <span class="text-xs font-bold text-slate-500 dark:text-slate-400">4. B. 訪談家長意見（紀錄）</span>
+        <!-- B. 訪談家長意見 -->
+        <div class="space-y-2.5">
+          <span class="text-xs font-bold text-brand-900 dark:text-slate-200">B. 訪談家長意見（紀錄）</span>
           <div class="flex flex-wrap gap-1.5">
             ${parentPhrases.map(p => {
               const on = String(rec.notesB || '').trim() === p;
               return `
-                <button type="button" onclick="ttQuickParent('${escapeJsAttr(p)}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
+                <button type="button" onclick="ttQuickParent('${escapeJsAttr(p)}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                   on
-                    ? 'bg-emerald-600 text-white border-emerald-600'
-                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
+                    ? 'bg-[#15803D] text-white border-[#15803D]'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-brand-400'
                 }">${escapeHtml(p)}</button>
               `;
             }).join('')}
           </div>
-          <textarea id="tt-notes-b-input" rows="2" placeholder="例如：沒問題、請外師多鼓勵發言…" oninput="ttOnTextInput('notesB', this.value)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm leading-relaxed outline-none focus:border-brand-500">${escapeHtml(rec.notesB)}</textarea>
+          <textarea id="tt-notes-b-input" rows="2" placeholder="例如：沒問題、請外師多鼓勵發言…" oninput="ttOnTextInput('notesB', this.value)" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F7F9FB] dark:bg-slate-800 px-3 py-2.5 text-sm leading-relaxed outline-none focus:bg-white focus:border-brand-500 transition-colors">${escapeHtml(rec.notesB)}</textarea>
         </div>
 
         <!-- 即時 Excel 預覽 -->
-        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3 space-y-2">
-          <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">📄 匯出主任 Excel 預覽</div>
+        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-[#F7F9FB] dark:bg-slate-800/50 p-3 space-y-2">
+          <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">匯出主任 Excel 預覽</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-            <div class="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 p-2.5">
-              <div class="text-[10px] font-bold text-slate-400 mb-1">A. 主動告知家長部份</div>
+            <div class="bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-700 p-2.5">
+              <div class="text-[10px] font-semibold text-slate-400 mb-1">A. 主動告知家長部份</div>
               <div id="tt-preview-a" class="whitespace-pre-line leading-relaxed">${fullNotesA ? escapeHtml(fullNotesA) : '<span class="text-slate-300 dark:text-slate-600">（尚未填寫）</span>'}</div>
             </div>
-            <div class="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 p-2.5">
-              <div class="text-[10px] font-bold text-slate-400 mb-1">B. 訪談家長意見</div>
+            <div class="bg-white dark:bg-slate-900 rounded-lg border border-slate-200/80 dark:border-slate-700 p-2.5">
+              <div class="text-[10px] font-semibold text-slate-400 mb-1">B. 訪談家長意見</div>
               <div id="tt-preview-b" class="whitespace-pre-line leading-relaxed">${rec.notesB && rec.notesB.trim() ? escapeHtml(rec.notesB.trim()) : '<span class="text-slate-300 dark:text-slate-600">（尚未填寫）</span>'}</div>
             </div>
           </div>
@@ -1074,10 +1080,10 @@ function renderTTEditorHtml(activeCls, levelName, round, studentName, isMobile) 
       </div>
 
       <!-- 底部上下位快速切換（固定不捲動、等高對齊） -->
-      <div class="shrink-0 flex items-center justify-between px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <button type="button" onclick="ttStepStudent(-1)" ${stuIdx <= 0 ? 'disabled' : ''} class="h-[38px] min-w-[88px] inline-flex items-center justify-center px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold whitespace-nowrap disabled:opacity-40">← 上一位</button>
-        <span class="text-xs font-semibold text-slate-500">${stuIdx + 1} / ${students.length}</span>
-        <button type="button" onclick="ttStepStudent(1)" ${stuIdx >= students.length - 1 ? 'disabled' : ''} class="h-[38px] min-w-[88px] inline-flex items-center justify-center px-3.5 rounded-xl border border-brand-600 bg-brand-600 text-white text-xs font-bold whitespace-nowrap disabled:opacity-40">下一位 →</button>
+      <div class="shrink-0 flex items-center justify-between px-4 py-3 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <button type="button" onclick="ttStepStudent(-1)" ${stuIdx <= 0 ? 'disabled' : ''} class="h-[38px] min-w-[88px] inline-flex items-center justify-center px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap disabled:opacity-40">← 上一位</button>
+        <span class="text-xs font-semibold text-slate-500 tabular-nums">${stuIdx + 1} / ${students.length}</span>
+        <button type="button" onclick="ttStepStudent(1)" ${stuIdx >= students.length - 1 ? 'disabled' : ''} class="h-[38px] min-w-[88px] inline-flex items-center justify-center px-3.5 rounded-xl border border-brand-600 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold whitespace-nowrap disabled:opacity-40">下一位 →</button>
       </div>
     </div>
   `;
@@ -1113,10 +1119,10 @@ function renderTTPhraseChipsAreaHtml(catKey, phrasesList, selectedLines) {
     <div class="flex items-center gap-1.5 pb-1">
       <span class="text-[11px] font-semibold text-slate-400">快速篩選：</span>
       ${[
-        { id: 'all', label: '全部', cls: 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900' },
-        { id: 'weak', label: '弱', cls: 'bg-rose-600 text-white' },
-        { id: 'mid', label: '中', cls: 'bg-sky-600 text-white' },
-        { id: 'strong', label: '強', cls: 'bg-emerald-600 text-white' }
+        { id: 'all', label: '全部', cls: 'bg-brand-600 text-white' },
+        { id: 'weak', label: '弱', cls: 'bg-[#BE123C] text-white' },
+        { id: 'mid', label: '中', cls: 'bg-brand-600 text-white' },
+        { id: 'strong', label: '強', cls: 'bg-[#15803D] text-white' }
       ].map(f => `
         <button type="button" onclick="ttSetTierFilter('${f.id}')" class="px-2 py-0.5 rounded-md text-[11px] font-bold transition ${
           ttActiveTierFilter === f.id

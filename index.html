@@ -7,8 +7,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="補課追蹤" />
-  <meta name="theme-color" content="#4f46e5" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#163F6B" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="./apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.json" />
@@ -22,19 +25,22 @@
       darkMode: 'class',
       theme: {
         extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '-apple-system', 'BlinkMacSystemFont', '"PingFang TC"', '"Microsoft JhengHei"', 'sans-serif']
+          },
           colors: {
             brand: {
-              50: '#eef2ff',
-              100: '#e0e7ff',
-              200: '#c7d2fe',
-              300: '#a5b4fc',
-              400: '#818cf8',
-              500: '#6366f1',
-              600: '#4f46e5',
-              700: '#4338ca',
-              800: '#3730a3',
-              900: '#312e81',
-              950: '#1e1b4b'
+              50: '#F0F5FA',
+              100: '#DDE8F3',
+              200: '#BCD2E8',
+              300: '#8AB2D8',
+              400: '#558AC1',
+              500: '#265C94',
+              600: '#163F6B',
+              700: '#0F2E50',
+              800: '#0B223D',
+              900: '#08192E',
+              950: '#05101F'
             }
           }
         }
@@ -48,6 +54,11 @@
       touch-action: manipulation;
       -webkit-text-size-adjust: 100%;
       text-size-adjust: 100%;
+      font-feature-settings: "tnum" 1;
+      letter-spacing: 0.01em;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
     }
     button, a, input, select, textarea {
       touch-action: manipulation;
@@ -81,39 +92,38 @@
     }
   </style>
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen pb-24 md:pb-12 transition-colors">
+<body class="bg-[#F7F9FB] dark:bg-[#0B1220] text-[#1A2433] dark:text-slate-100 min-h-screen pb-24 md:pb-12 transition-colors antialiased">
 
-  <!-- 頂部導覽列（手機精簡為 2 排，留出更多名單空間） -->
-  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
-    <div class="max-w-5xl mx-auto px-3.5 sm:px-4 py-2.5 sm:py-3 space-y-2 sm:space-y-3">
+  <!-- 頂部導覽列（清爽日系白底＋深海藍） -->
+  <header class="sticky top-0 z-30 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-5xl mx-auto px-4 py-2.5 sm:py-3 space-y-2.5">
       <!-- 上層：標題 +（桌面統計）+ 雲端狀態 -->
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0 shrink-0">
-          <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-            <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <div class="flex items-center gap-3 min-w-0 shrink-0">
+          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
             </svg>
           </div>
           <div class="min-w-0">
-            <div class="flex items-center gap-1.5 whitespace-nowrap">
-              <h1 class="text-sm sm:text-lg font-bold tracking-tight">補課與電訪追蹤</h1>
-              <span class="inline-flex items-center justify-center text-[10px] sm:text-[11px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">整合版</span>
+            <div class="flex items-center gap-2 whitespace-nowrap">
+              <h1 class="text-[15px] sm:text-base font-bold tracking-tight text-brand-900 dark:text-slate-100">補課與電訪追蹤</h1>
             </div>
-            <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400">同級數共用課綱・請假補課與每期電訪一站管理</p>
+            <p class="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400">同級數共用課綱・請假補課與每期電訪工作台</p>
           </div>
         </div>
 
         <div class="flex items-center gap-1.5">
-          <div id="header-live-stats-desktop" class="hidden md:flex items-center gap-1.5 text-xs font-semibold"></div>
+          <div id="header-live-stats-desktop" class="hidden md:flex items-center gap-1.5 text-xs font-semibold tabular-nums"></div>
           <div id="header-auth-container"></div>
         </div>
       </div>
 
       <!-- 手機版第二排：精簡統計膠囊（可點擊直接篩選） -->
-      <div id="header-live-stats" class="flex md:hidden items-center gap-1.5 text-xs font-semibold"></div>
+      <div id="header-live-stats" class="flex md:hidden items-center gap-1.5 text-xs font-semibold tabular-nums"></div>
 
-      <!-- 下層：桌面版 5 分頁（平均撐滿整列） -->
-      <nav class="hidden md:flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200/70 dark:border-slate-700/60">
+      <!-- 下層：桌面版 5 分頁（清爽海霧底＋深海藍實心選中） -->
+      <nav class="hidden md:flex items-center gap-1 p-1 bg-brand-50/80 dark:bg-slate-800/80 rounded-xl border border-brand-100 dark:border-slate-700/60">
         <button type="button" data-tab="tracking" onclick="switchTab('tracking')" class="nav-tab-btn flex-1 inline-flex items-center justify-center min-h-[38px] px-3 py-1.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap">補課追蹤</button>
         <button type="button" data-tab="batch" onclick="switchTab('batch')" class="nav-tab-btn flex-1 inline-flex items-center justify-center min-h-[38px] px-3 py-1.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap">批次請假</button>
         <button type="button" data-tab="ttcalls" onclick="switchTab('ttcalls')" class="nav-tab-btn flex-1 inline-flex items-center justify-center min-h-[38px] px-3 py-1.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap">電訪紀錄</button>
@@ -1043,8 +1053,8 @@
       document.querySelectorAll('.nav-tab-btn').forEach(btn => {
         const isAct = btn.getAttribute('data-tab') === tab;
         btn.className = isAct
-          ? 'nav-tab-btn flex-1 inline-flex items-center justify-center min-h-[38px] px-3 py-1.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap bg-brand-600 text-white shadow-sm'
-          : 'nav-tab-btn flex-1 inline-flex items-center justify-center min-h-[38px] px-3 py-1.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700/60';
+          ? 'nav-tab-btn flex-1 inline-flex items-center justify-center min-h-[36px] px-3 py-1.5 rounded-lg text-sm font-bold transition-colors whitespace-nowrap bg-brand-600 text-white'
+          : 'nav-tab-btn flex-1 inline-flex items-center justify-center min-h-[36px] px-3 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap text-brand-800/80 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/60';
       });
       document.querySelectorAll('.nav-tab-mobile').forEach(btn => {
         const isAct = btn.getAttribute('data-tab') === tab;
@@ -4311,6 +4321,6 @@ Script.complete();
       initSupabase();
     });
   </script>
-  <script src="./tt-calls.js?v=20270102f"></script>
+  <script src="./tt-calls.js?v=20270102g"></script>
 </body>
 </html>
