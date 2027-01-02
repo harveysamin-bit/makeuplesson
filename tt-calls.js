@@ -289,22 +289,33 @@ function normalizeTTRecord(raw) {
   };
 }
 
-function getDefaultTTCallsData() {
-  const defaultTermId = 'tt_term_default';
+function createEmptyTTLevelBucket(levelName, prevMeta) {
   return {
-    activeTermId: defaultTermId,
+    meta: {
+      classCode: levelName || '',
+      teacher: (prevMeta && prevMeta.teacher) || '',
+      ta: (prevMeta && prevMeta.ta) || ''
+    },
+    records: {},
+    createdAt: new Date().toISOString()
+  };
+}
+
+function suggestNextLevelName(currentLevel) {
+  const str = String(currentLevel || '').trim();
+  const m = str.match(/^(.*?)(\d+)$/);
+  if (!m) return '';
+  const prefix = m[1];
+  const digits = m[2];
+  const nextNum = String(parseInt(digits, 10) + 1).padStart(digits.length, '0');
+  return prefix + nextNum;
+}
+
+function getDefaultTTCallsData() {
+  return {
     activeClassId: '',
-    activeRound: 1,
     autoFillHeader: true,
-    terms: [
-      {
-        id: defaultTermId,
-        name: '本學期',
-        createdAt: new Date().toISOString(),
-        classMeta: {},
-        records: {}
-      }
-    ],
+    byClass: {},
     phrasesVersion: TT_PHRASES_VERSION,
     phraseTiers: {},
     phrases: {
@@ -318,47 +329,85 @@ function getDefaultTTCallsData() {
   };
 }
 
-function normalizeTTCallsData(raw) {
+function normalizeTTCallsData(raw, classesList) {
   if (!raw || typeof raw !== 'object') return getDefaultTTCallsData();
-  const def = getDefaultTTCallsData();
 
-  const terms = Array.isArray(raw.terms) && raw.terms.length
-    ? raw.terms.map((t, idx) => {
-        const classMeta = {};
-        if (t && t.classMeta && typeof t.classMeta === 'object') {
-          Object.keys(t.classMeta).forEach(cid => {
-            const m = t.classMeta[cid] || {};
-            classMeta[cid] = {
-              classCode: String(m.classCode || ''),
-              teacher: String(m.teacher || ''),
-              ta: String(m.ta || '')
-            };
-          });
-        }
-        const records = {};
-        if (t && t.records && typeof t.records === 'object') {
-          Object.keys(t.records).forEach(cid => {
-            const stuMap = t.records[cid];
-            if (!stuMap || typeof stuMap !== 'object') return;
-            records[cid] = {};
-            Object.keys(stuMap).forEach(sName => {
-              const entry = stuMap[sName] || {};
-              records[cid][sName] = {
+  const classLevelMap = {};
+  (Array.isArray(classesList) ? classesList : []).forEach(c => {
+    if (c && c.id) classLevelMap[c.id] = String(c.level || '').trim() || '預設級數';
+  });
+
+  const byClass = {};
+
+  // 新版：各班獨立級數結構
+  if (raw.byClass && typeof raw.byClass === 'object') {
+    Object.keys(raw.byClass).forEach(cid => {
+      const cRaw = raw.byClass[cid];
+      if (!cRaw || typeof cRaw !== 'object') return;
+      const levels = {};
+      if (cRaw.levels && typeof cRaw.levels === 'object') {
+        Object.keys(cRaw.levels).forEach(lvl => {
+          const bRaw = cRaw.levels[lvl] || {};
+          const m = bRaw.meta || {};
+          const recs = {};
+          if (bRaw.records && typeof bRaw.records === 'object') {
+            Object.keys(bRaw.records).forEach(sName => {
+              const entry = bRaw.records[sName] || {};
+              recs[sName] = {
                 tt1: normalizeTTRecord(entry.tt1),
                 tt2: normalizeTTRecord(entry.tt2)
               };
             });
-          });
+          }
+          levels[lvl] = {
+            meta: {
+              classCode: String(m.classCode !== undefined && m.classCode !== '' ? m.classCode : lvl),
+              teacher: String(m.teacher || ''),
+              ta: String(m.ta || '')
+            },
+            records: recs,
+            createdAt: String(bRaw.createdAt || new Date().toISOString())
+          };
+        });
+      }
+      const levelKeys = Object.keys(levels);
+      const fallbackLvl = classLevelMap[cid] || levelKeys[0] || '預設級數';
+      byClass[cid] = {
+        activeLevel: levels[cRaw.activeLevel] ? cRaw.activeLevel : fallbackLvl,
+        activeRound: cRaw.activeRound === 2 ? 2 : 1,
+        levels
+      };
+    });
+  } else if (Array.isArray(raw.terms)) {
+    // 舊版 terms 自動無痛遷移至各班獨立級數（不遺失任何已填紀錄）
+    const legacyRound = raw.activeRound === 2 ? 2 : 1;
+    raw.terms.forEach(t => {
+      if (!t || typeof t !== 'object') return;
+      const cids = new Set([
+        ...Object.keys((t.records && typeof t.records === 'object') ? t.records : {}),
+        ...Object.keys((t.classMeta && typeof t.classMeta === 'object') ? t.classMeta : {})
+      ]);
+      cids.forEach(cid => {
+        const m = (t.classMeta && t.classMeta[cid]) || {};
+        const stuMap = (t.records && t.records[cid]) || {};
+        const lvlKey = String(m.classCode || classLevelMap[cid] || t.name || '預設級數').trim();
+        if (!byClass[cid]) {
+          byClass[cid] = { activeLevel: lvlKey, activeRound: legacyRound, levels: {} };
         }
-        return {
-          id: String((t && t.id) || ('tt_term_' + idx)),
-          name: String((t && t.name) || '本學期'),
-          createdAt: String((t && t.createdAt) || new Date().toISOString()),
-          classMeta,
-          records
-        };
-      })
-    : def.terms;
+        if (!byClass[cid].levels[lvlKey]) {
+          byClass[cid].levels[lvlKey] = createEmptyTTLevelBucket(lvlKey, m);
+        }
+        const targetRecs = byClass[cid].levels[lvlKey].records;
+        Object.keys(stuMap).forEach(sName => {
+          const entry = stuMap[sName] || {};
+          targetRecs[sName] = {
+            tt1: normalizeTTRecord(entry.tt1),
+            tt2: normalizeTTRecord(entry.tt2)
+          };
+        });
+      });
+    });
+  }
 
   const isUpgradingPhrases = Number(raw.phrasesVersion || 1) < TT_PHRASES_VERSION;
   const phrases = {};
@@ -369,7 +418,6 @@ function normalizeTTCallsData(raw) {
     if (!existing) {
       phrases[k] = [...TT_DEFAULT_PHRASES[k]];
     } else if (isUpgradingPhrases) {
-      // 升級為最新版多樣化分級詞庫，同時保留使用者原本自行新增的自訂詞
       const base = [...TT_DEFAULT_PHRASES[k]];
       const baseSet = new Set(base);
       const userCustom = existing.filter(p => !baseSet.has(p) && !TT_OLD_DEFAULT_SET.has(p));
@@ -384,13 +432,11 @@ function normalizeTTCallsData(raw) {
     : {};
 
   return {
-    activeTermId: terms.some(t => t.id === raw.activeTermId) ? raw.activeTermId : terms[0].id,
     activeClassId: String(raw.activeClassId || ''),
-    activeRound: raw.activeRound === 2 ? 2 : 1,
     autoFillHeader: raw.autoFillHeader !== false,
+    byClass,
     phrasesVersion: TT_PHRASES_VERSION,
     phraseTiers,
-    terms,
     phrases
   };
 }
@@ -400,16 +446,14 @@ function ensureTTState() {
     appData.ttCalls = getDefaultTTCallsData();
   }
   const tt = appData.ttCalls;
+  if (!tt.byClass || typeof tt.byClass !== 'object') {
+    tt.byClass = {};
+  }
   const classes = appData.classes || [];
   if (classes.length > 0 && !classes.some(c => c.id === tt.activeClassId)) {
     tt.activeClassId = classes[0].id;
   }
   return tt;
-}
-
-function getActiveTTTerm() {
-  const tt = ensureTTState();
-  return tt.terms.find(t => t.id === tt.activeTermId) || tt.terms[0];
 }
 
 function getActiveTTClass() {
@@ -418,37 +462,91 @@ function getActiveTTClass() {
   return classes.find(c => c.id === tt.activeClassId) || classes[0] || null;
 }
 
-function getTTClassMeta(term, cls) {
-  if (!term.classMeta) term.classMeta = {};
-  const m = term.classMeta[cls.id] || {};
+// 取得並自動初始化某班的級數狀態（自動包含該班目前在「班級與名單」綁定的級數）
+function ensureTTClassState(cls) {
+  const tt = ensureTTState();
+  const boundLevel = String((cls && cls.level) || '').trim() || '預設級數';
+  if (!tt.byClass[cls.id]) {
+    tt.byClass[cls.id] = {
+      activeLevel: boundLevel,
+      activeRound: 1,
+      levels: {}
+    };
+  }
+  const cs = tt.byClass[cls.id];
+  if (!cs.levels || typeof cs.levels !== 'object') cs.levels = {};
+  // 若該班目前綁定級數尚未存在於電訪級數表，自動建立一格（保留舊級數紀錄不動）
+  if (!cs.levels[boundLevel]) {
+    const existingKeys = Object.keys(cs.levels);
+    const prevMeta = existingKeys.length ? cs.levels[existingKeys[0]].meta : null;
+    cs.levels[boundLevel] = createEmptyTTLevelBucket(boundLevel, prevMeta);
+  }
+  if (!cs.activeLevel || !cs.levels[cs.activeLevel]) {
+    cs.activeLevel = boundLevel;
+  }
+  if (cs.activeRound !== 1 && cs.activeRound !== 2) {
+    cs.activeRound = 1;
+  }
+  return cs;
+}
+
+function getTTClassLevelList(cls) {
+  const cs = ensureTTClassState(cls);
+  const keys = Object.keys(cs.levels);
+  // 讓該班目前綁定級數排最前，其餘依級數文字倒序（較新級數在前）
+  const bound = String(cls.level || '').trim();
+  return keys.sort((a, b) => {
+    if (a === bound && b !== bound) return -1;
+    if (b === bound && a !== bound) return 1;
+    return b.localeCompare(a, undefined, { numeric: true });
+  });
+}
+
+function getActiveTTLevelBucket(cls) {
+  const cs = ensureTTClassState(cls);
   return {
-    classCode: m.classCode !== undefined && m.classCode !== '' ? m.classCode : (cls.level || ''),
+    levelName: cs.activeLevel,
+    round: cs.activeRound,
+    bucket: cs.levels[cs.activeLevel]
+  };
+}
+
+function getTTClassMeta(cls, levelName) {
+  const cs = ensureTTClassState(cls);
+  const lvl = levelName || cs.activeLevel;
+  const bucket = cs.levels[lvl] || createEmptyTTLevelBucket(lvl);
+  const m = bucket.meta || {};
+  return {
+    classCode: m.classCode !== undefined && m.classCode !== '' ? m.classCode : lvl,
     teacher: m.teacher || '',
     ta: m.ta || ''
   };
 }
 
-function getTTStudentRecord(term, classId, studentName, round) {
-  const clsMap = (term.records && term.records[classId]) || {};
-  const entry = clsMap[studentName];
+function getTTStudentRecord(cls, levelName, studentName, round) {
+  const cs = ensureTTClassState(cls);
+  const bucket = cs.levels[levelName || cs.activeLevel];
+  const entry = bucket && bucket.records ? bucket.records[studentName] : null;
   const key = round === 2 ? 'tt2' : 'tt1';
   return entry && entry[key] ? entry[key] : createEmptyTTRecord();
 }
 
-function updateTTStudentRecord(classId, studentName, round, patch, rerenderListOnly = false) {
-  const term = getActiveTTTerm();
-  if (!term.records) term.records = {};
-  if (!term.records[classId]) term.records[classId] = {};
-  if (!term.records[classId][studentName]) {
-    term.records[classId][studentName] = {
+function updateTTStudentRecord(cls, levelName, studentName, round, patch, rerenderListOnly = false) {
+  const cs = ensureTTClassState(cls);
+  const lvl = levelName || cs.activeLevel;
+  if (!cs.levels[lvl]) cs.levels[lvl] = createEmptyTTLevelBucket(lvl);
+  const bucket = cs.levels[lvl];
+  if (!bucket.records) bucket.records = {};
+  if (!bucket.records[studentName]) {
+    bucket.records[studentName] = {
       tt1: createEmptyTTRecord(),
       tt2: createEmptyTTRecord()
     };
   }
   const key = round === 2 ? 'tt2' : 'tt1';
-  term.records[classId][studentName][key] = Object.assign(
+  bucket.records[studentName][key] = Object.assign(
     {},
-    term.records[classId][studentName][key],
+    bucket.records[studentName][key],
     patch,
     { updatedAt: new Date().toISOString() }
   );
@@ -520,12 +618,19 @@ function renderTTCallsView() {
   if (!container) return;
 
   const tt = ensureTTState();
-  const term = getActiveTTTerm();
   const classes = appData.classes || [];
   const activeCls = getActiveTTClass();
-  const round = tt.activeRound;
+
+  let activeLevel = '';
+  let round = 1;
+  let classLevels = [];
 
   if (activeCls) {
+    const info = getActiveTTLevelBucket(activeCls);
+    activeLevel = info.levelName;
+    round = info.round;
+    classLevels = getTTClassLevelList(activeCls);
+
     const stuList = activeCls.students || [];
     if (!stuList.includes(ttSelectedStudentName)) {
       ttSelectedStudentName = stuList[0] || null;
@@ -534,12 +639,13 @@ function renderTTCallsView() {
     ttSelectedStudentName = null;
   }
 
-  // Class tabs with live progress (統一 36px 高度對齊)
+  // Class tabs with each class's OWN active level & round progress (統一 36px 高度對齊)
   const classTabsHtml = classes.map(cls => {
     const students = cls.students || [];
+    const clsInfo = getActiveTTLevelBucket(cls);
     let done = 0;
     students.forEach(sName => {
-      if (getTTRecordStatus(getTTStudentRecord(term, cls.id, sName, round)) === 'done') done++;
+      if (getTTRecordStatus(getTTStudentRecord(cls, clsInfo.levelName, sName, clsInfo.round)) === 'done') done++;
     });
     const isAct = activeCls && cls.id === activeCls.id;
     const allDone = students.length > 0 && done === students.length;
@@ -550,6 +656,7 @@ function renderTTCallsView() {
           : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-brand-400'
       }">
         <span>${escapeHtml(cls.name)}</span>
+        <span class="text-[10px] font-semibold opacity-80">${escapeHtml(clsInfo.levelName)}</span>
         <span class="px-1.5 py-0.5 rounded-md text-[11px] leading-none font-bold ${
           isAct
             ? (allDone ? 'bg-emerald-400/30 text-white' : 'bg-brand-700/80 text-brand-100')
@@ -559,14 +666,14 @@ function renderTTCallsView() {
     `;
   }).join('');
 
-  // Stats for active class
+  // Stats for active class + active level + active round
   let totalStu = 0, doneStu = 0, preppedStu = 0;
   let filteredStudents = [];
   if (activeCls) {
     const allStu = activeCls.students || [];
     totalStu = allStu.length;
     allStu.forEach(sName => {
-      const st = getTTRecordStatus(getTTStudentRecord(term, activeCls.id, sName, round));
+      const st = getTTRecordStatus(getTTStudentRecord(activeCls, activeLevel, sName, round));
       if (st === 'done') doneStu++;
       else if (st === 'prepped') preppedStu++;
     });
@@ -575,7 +682,7 @@ function renderTTCallsView() {
       .map((name, idx) => ({ name, idx }))
       .filter(item => {
         if (q && !item.name.toLowerCase().includes(q)) return false;
-        const st = getTTRecordStatus(getTTStudentRecord(term, activeCls.id, item.name, round));
+        const st = getTTRecordStatus(getTTStudentRecord(activeCls, activeLevel, item.name, round));
         if (ttFilterMode === 'pending') return st !== 'done';
         if (ttFilterMode === 'prepped') return st === 'prepped';
         if (ttFilterMode === 'done') return st === 'done';
@@ -587,35 +694,38 @@ function renderTTCallsView() {
   const donePct = totalStu > 0 ? (doneStu / totalStu) * 100 : 0;
   const preppedPct = totalStu > 0 ? (preppedStu / totalStu) * 100 : 0;
 
-  const meta = activeCls ? getTTClassMeta(term, activeCls) : { classCode: '', teacher: '', ta: '' };
+  const meta = activeCls ? getTTClassMeta(activeCls, activeLevel) : { classCode: '', teacher: '', ta: '' };
 
   container.innerHTML = `
-    <!-- 頂部控制卡：期別 + 第1/2次切換 + 匯入/匯出 -->
+    <!-- 頂部控制卡：先選班級（各班獨立級數與進度），再選該班級數與第1/2次 -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 space-y-3 shadow-2xs">
-      <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5">
-        <div class="flex items-center gap-2 flex-wrap">
-          <select onchange="ttSwitchTerm(this.value)" class="h-[38px] py-[9px] leading-4 sm:py-[10px] rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
-            ${tt.terms.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === term.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
-          </select>
-          <button type="button" onclick="ttOpenNewTermModal()" class="h-[38px] inline-flex items-center justify-center px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap">＋新學期</button>
+      <!-- 班級膠囊（與請假補課共用名單，統一 36px 高度） -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar md:flex-wrap pb-0.5">
+        ${classTabsHtml || '<span class="text-xs text-slate-400">尚未建立班級，請到「班級與名單」新增，或點下方「匯入舊檔」直接建立。</span>'}
+        <button type="button" onclick="switchTab('settings')" class="shrink-0 h-[36px] inline-flex items-center justify-center gap-1 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:border-brand-400 hover:text-brand-600 whitespace-nowrap">⚙️ 管理名單</button>
+      </div>
 
-          <!-- 第1次 / 第2次切換 -->
-          <div class="inline-flex items-center h-[38px] p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
-            <button type="button" onclick="ttSwitchRound(1)" class="h-full inline-flex items-center px-3 rounded-lg text-xs font-bold whitespace-nowrap transition ${round === 1 ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'}">第 1 次 · 期中</button>
-            <button type="button" onclick="ttSwitchRound(2)" class="h-full inline-flex items-center px-3 rounded-lg text-xs font-bold whitespace-nowrap transition ${round === 2 ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'}">第 2 次 · 期末</button>
-          </div>
+      <!-- 該班專屬：級數切換 + 新增級數 + 第1/2次切換 + 匯入/匯出 -->
+      <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div class="flex items-center gap-2 flex-wrap">
+          ${activeCls ? `
+            <select onchange="ttSwitchClassLevel(this.value)" class="h-[38px] py-[9px] leading-4 sm:py-[10px] rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
+              ${classLevels.map(lvl => `<option value="${escapeHtml(lvl)}" ${lvl === activeLevel ? 'selected' : ''}>${escapeHtml(lvl)}${lvl === activeCls.level ? '（目前）' : ''}</option>`).join('')}
+            </select>
+            <button type="button" onclick="ttOpenNewLevelModal()" class="h-[38px] inline-flex items-center justify-center px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap">＋新增級數</button>
+
+            <!-- 第1次 / 第2次切換（各班獨立記憶） -->
+            <div class="inline-flex items-center h-[38px] p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
+              <button type="button" onclick="ttSwitchRound(1)" class="h-full inline-flex items-center px-3 rounded-lg text-xs font-bold whitespace-nowrap transition ${round === 1 ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'}">第 1 次 · 期中</button>
+              <button type="button" onclick="ttSwitchRound(2)" class="h-full inline-flex items-center px-3 rounded-lg text-xs font-bold whitespace-nowrap transition ${round === 2 ? 'bg-brand-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300'}">第 2 次 · 期末</button>
+            </div>
+          ` : ''}
         </div>
 
         <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
           <button type="button" onclick="ttOpenImportModal()" class="h-[38px] inline-flex items-center justify-center px-3 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 text-xs font-bold whitespace-nowrap hover:bg-brand-100 dark:hover:bg-brand-900/40">📥 匯入舊檔 / 備忘錄</button>
           <button type="button" onclick="ttExportDirectorExcel()" ${!activeCls ? 'disabled' : ''} class="h-[38px] inline-flex items-center justify-center px-3.5 rounded-xl border border-slate-900 dark:border-brand-600 bg-slate-900 dark:bg-brand-600 hover:bg-slate-800 dark:hover:bg-brand-500 text-white text-xs font-bold whitespace-nowrap shadow-xs disabled:opacity-40">📄 匯出第 ${round} 次 Excel</button>
         </div>
-      </div>
-
-      <!-- 班級膠囊（與請假補課共用名單，統一 36px 高度） -->
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar md:flex-wrap pb-0.5">
-        ${classTabsHtml || '<span class="text-xs text-slate-400">尚未建立班級，請到「班級與名單」新增，或點上方「匯入舊檔」直接建立。</span>'}
-        <button type="button" onclick="switchTab('settings')" class="shrink-0 h-[36px] inline-flex items-center justify-center gap-1 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:border-brand-400 hover:text-brand-600 whitespace-nowrap">⚙️ 管理名單</button>
       </div>
     </div>
 
@@ -630,7 +740,7 @@ function renderTTCallsView() {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2 flex-wrap">
             <h2 class="text-sm sm:text-base font-extrabold">${escapeHtml(activeCls.name)}</h2>
-            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800">${escapeHtml(meta.classCode || activeCls.level || '未設級數')}</span>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800">${escapeHtml(activeLevel)}</span>
             ${meta.teacher ? `<span class="text-xs text-slate-500 dark:text-slate-400">Teacher: ${escapeHtml(meta.teacher)}</span>` : ''}
             ${meta.ta ? `<span class="text-xs text-slate-500 dark:text-slate-400">TA: ${escapeHtml(meta.ta)}</span>` : ''}
           </div>
@@ -643,14 +753,14 @@ function renderTTCallsView() {
         ${ttMetaPanelOpen ? `
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-700 dark:text-slate-200">匯出主任 Excel 表頭（留空則印出後手寫）</span>
+              <span class="text-xs font-bold text-slate-700 dark:text-slate-200">「${escapeHtml(activeLevel)}」匯出 Excel 表頭（留空則印出後手寫）</span>
               <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                 <input type="checkbox" ${tt.autoFillHeader ? 'checked' : ''} onchange="ttToggleAutoFillHeader(this.checked)" class="rounded text-brand-600" />
                 自動填入表頭
               </label>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input type="text" placeholder="Class Code (如 TEPI09)" value="${escapeHtml(meta.classCode)}" oninput="ttUpdateClassMeta('classCode', this.value)" class="h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs" />
+              <input type="text" placeholder="Class Code (如 ${escapeHtml(activeLevel)})" value="${escapeHtml(meta.classCode)}" oninput="ttUpdateClassMeta('classCode', this.value)" class="h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs" />
               <input type="text" placeholder="外師 Teacher (選填)" value="${escapeHtml(meta.teacher)}" oninput="ttUpdateClassMeta('teacher', this.value)" class="h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs" />
               <input type="text" placeholder="助教 TA (選填)" value="${escapeHtml(meta.ta)}" oninput="ttUpdateClassMeta('ta', this.value)" class="h-[36px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs" />
             </div>
@@ -661,7 +771,7 @@ function renderTTCallsView() {
         <div id="tt-progress-wrap" class="space-y-1">
           <div class="flex items-center justify-between text-xs">
             <span class="font-semibold text-slate-700 dark:text-slate-200">
-              第 ${round} 次電訪進度：<span class="text-emerald-600 dark:text-emerald-400 font-bold">${doneStu} / ${totalStu}</span> 已完成
+              ${escapeHtml(activeLevel)} · 第 ${round} 次電訪進度：<span class="text-emerald-600 dark:text-emerald-400 font-bold">${doneStu} / ${totalStu}</span> 已完成
               ${preppedStu > 0 ? `<span class="text-amber-600 dark:text-amber-400 ml-1.5">（另有 ${preppedStu} 位已備好小抄）</span>` : ''}
             </span>
             <span class="font-extrabold text-brand-600 dark:text-brand-400">${pct}%</span>
@@ -695,10 +805,10 @@ function renderTTCallsView() {
       <!-- 主工作區：左側學生清單 + 右側（桌面）編輯器 -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div id="tt-student-list" class="lg:col-span-5 space-y-2">
-          ${renderTTStudentCardsHtml(activeCls, term, round, filteredStudents)}
+          ${renderTTStudentCardsHtml(activeCls, activeLevel, round, filteredStudents)}
         </div>
         <div id="tt-desktop-editor" class="hidden lg:block lg:col-span-7 sticky top-28">
-          ${ttSelectedStudentName ? renderTTEditorHtml(activeCls, term, round, ttSelectedStudentName, false) : `
+          ${ttSelectedStudentName ? renderTTEditorHtml(activeCls, activeLevel, round, ttSelectedStudentName, false) : `
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-400">請從左側選擇一位學生開始記錄</div>
           `}
         </div>
@@ -708,7 +818,7 @@ function renderTTCallsView() {
     <!-- 手機版全螢幕編輯抽屜（!mt-0 避免被 space-y-4 推出頂部縫隙，鎖定高度固定頂底列） -->
     ${ttMobileEditorOpen && activeCls && ttSelectedStudentName ? `
       <div id="tt-mobile-editor-sheet" class="fixed inset-0 !mt-0 z-50 lg:hidden h-[100dvh] bg-white dark:bg-slate-900 flex flex-col overflow-hidden">
-        ${renderTTEditorHtml(activeCls, term, round, ttSelectedStudentName, true)}
+        ${renderTTEditorHtml(activeCls, activeLevel, round, ttSelectedStudentName, true)}
       </div>
     ` : ''}
   `;
@@ -718,7 +828,7 @@ function renderTTCallsView() {
   document.body.style.overflow = lockScroll ? 'hidden' : '';
 }
 
-function renderTTStudentCardsHtml(activeCls, term, round, filteredStudents) {
+function renderTTStudentCardsHtml(activeCls, levelName, round, filteredStudents) {
   if ((activeCls.students || []).length === 0) {
     return `
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-center space-y-2">
@@ -732,7 +842,7 @@ function renderTTStudentCardsHtml(activeCls, term, round, filteredStudents) {
   }
 
   return filteredStudents.map(({ name, idx }) => {
-    const rec = getTTStudentRecord(term, activeCls.id, name, round);
+    const rec = getTTStudentRecord(activeCls, levelName, name, round);
     const st = getTTRecordStatus(rec);
     const isSel = name === ttSelectedStudentName;
     const scoreStr = formatTTScoreLine(round, rec.oralScore, rec.writtenScore);
@@ -779,12 +889,12 @@ function renderTTStudentCardsHtml(activeCls, term, round, filteredStudents) {
   }).join('');
 }
 
-function renderTTEditorHtml(activeCls, term, round, studentName, isMobile) {
+function renderTTEditorHtml(activeCls, levelName, round, studentName, isMobile) {
   const tt = ensureTTState();
   const students = activeCls.students || [];
   const stuIdx = students.indexOf(studentName);
-  const rec = getTTStudentRecord(term, activeCls.id, studentName, round);
-  const tt1Rec = getTTStudentRecord(term, activeCls.id, studentName, 1);
+  const rec = getTTStudentRecord(activeCls, levelName, studentName, round);
+  const tt1Rec = getTTStudentRecord(activeCls, levelName, studentName, 1);
   const st = getTTRecordStatus(rec);
   const examLabel = round === 1 ? '期中考' : '期末考';
   const scorePreview = formatTTScoreLine(round, rec.oralScore, rec.writtenScore);
@@ -842,7 +952,7 @@ function renderTTEditorHtml(activeCls, term, round, studentName, isMobile) {
           <span class="w-7 h-7 rounded-lg bg-brand-600 text-white text-xs font-bold inline-flex items-center justify-center shrink-0">${String(stuIdx + 1).padStart(2, '0')}</span>
           <div class="min-w-0">
             <div class="text-base font-extrabold truncate">${escapeHtml(studentName)}</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400">第 ${round} 次電訪 · ${examLabel}階段</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(levelName)} · 第 ${round} 次電訪 · ${examLabel}階段</div>
           </div>
         </div>
         <button type="button" onclick="ttToggleCompleted()" class="shrink-0 h-[34px] inline-flex items-center px-3 rounded-full text-xs font-bold border whitespace-nowrap transition ${
@@ -1050,12 +1160,10 @@ function renderTTPhraseChipsAreaHtml(catKey, phrasesList, selectedLines) {
 
 // 避免輸入文字時整個 DOM 重繪導致游標跳動
 function refreshTTDynamicParts() {
-  const tt = ensureTTState();
-  const term = getActiveTTTerm();
   const activeCls = getActiveTTClass();
   if (!activeCls || !ttSelectedStudentName) return;
-  const round = tt.activeRound;
-  const rec = getTTStudentRecord(term, activeCls.id, ttSelectedStudentName, round);
+  const { levelName, round } = getActiveTTLevelBucket(activeCls);
+  const rec = getTTStudentRecord(activeCls, levelName, ttSelectedStudentName, round);
 
   const scoreLine = formatTTScoreLine(round, rec.oralScore, rec.writtenScore);
   const scoreEl = document.getElementById('tt-score-preview-line');
@@ -1069,33 +1177,40 @@ function refreshTTDynamicParts() {
   const pb = document.getElementById('tt-preview-b');
   if (pb) pb.innerHTML = rec.notesB && rec.notesB.trim() ? escapeHtml(rec.notesB.trim()) : '<span class="text-slate-300 dark:text-slate-600">（尚未填寫）</span>';
 
-  // 更新左側卡片清單與進度條（不重繪右側輸入框）
+  // 更新左側卡片清單（不重繪右側輸入框）
   const q = ttSearchQuery.trim().toLowerCase();
   const filtered = (activeCls.students || [])
     .map((name, idx) => ({ name, idx }))
     .filter(item => {
       if (q && !item.name.toLowerCase().includes(q)) return false;
-      const st = getTTRecordStatus(getTTStudentRecord(term, activeCls.id, item.name, round));
+      const st = getTTRecordStatus(getTTStudentRecord(activeCls, levelName, item.name, round));
       if (ttFilterMode === 'pending') return st !== 'done';
       if (ttFilterMode === 'prepped') return st === 'prepped';
       if (ttFilterMode === 'done') return st === 'done';
       return true;
     });
   const listEl = document.getElementById('tt-student-list');
-  if (listEl) listEl.innerHTML = renderTTStudentCardsHtml(activeCls, term, round, filtered);
+  if (listEl) listEl.innerHTML = renderTTStudentCardsHtml(activeCls, levelName, round, filtered);
 }
 
 // ==================== 互動操作函式 ====================
-function ttSwitchTerm(termId) {
-  const tt = ensureTTState();
-  tt.activeTermId = termId;
+function ttSwitchClassLevel(levelName) {
+  const cls = getActiveTTClass();
+  if (!cls) return;
+  const cs = ensureTTClassState(cls);
+  if (!cs.levels[levelName]) {
+    cs.levels[levelName] = createEmptyTTLevelBucket(levelName);
+  }
+  cs.activeLevel = levelName;
   saveData();
   renderTTCallsView();
 }
 
 function ttSwitchRound(r) {
-  const tt = ensureTTState();
-  tt.activeRound = r === 2 ? 2 : 1;
+  const cls = getActiveTTClass();
+  if (!cls) return;
+  const cs = ensureTTClassState(cls);
+  cs.activeRound = r === 2 ? 2 : 1;
   saveData();
   renderTTCallsView();
 }
@@ -1158,12 +1273,9 @@ function ttToggleAutoFillHeader(checked) {
 function ttUpdateClassMeta(field, val) {
   const cls = getActiveTTClass();
   if (!cls) return;
-  const term = getActiveTTTerm();
-  if (!term.classMeta) term.classMeta = {};
-  if (!term.classMeta[cls.id]) {
-    term.classMeta[cls.id] = { classCode: cls.level || '', teacher: '', ta: '' };
-  }
-  term.classMeta[cls.id][field] = val;
+  const { bucket } = getActiveTTLevelBucket(cls);
+  if (!bucket.meta) bucket.meta = { classCode: '', teacher: '', ta: '' };
+  bucket.meta[field] = val;
   saveData();
 }
 
@@ -1186,37 +1298,40 @@ function ttSetTierFilter(tier) {
 function ttSetField(field, value) {
   const cls = getActiveTTClass();
   if (!cls || !ttSelectedStudentName) return;
-  updateTTStudentRecord(cls.id, ttSelectedStudentName, ensureTTState().activeRound, { [field]: value });
+  const { levelName, round } = getActiveTTLevelBucket(cls);
+  updateTTStudentRecord(cls, levelName, ttSelectedStudentName, round, { [field]: value });
 }
 
 function ttOnTextInput(field, value) {
   const cls = getActiveTTClass();
   if (!cls || !ttSelectedStudentName) return;
-  updateTTStudentRecord(cls.id, ttSelectedStudentName, ensureTTState().activeRound, { [field]: value }, true);
+  const { levelName, round } = getActiveTTLevelBucket(cls);
+  updateTTStudentRecord(cls, levelName, ttSelectedStudentName, round, { [field]: value }, true);
 }
 
 function ttOnDateInput(value) {
   const cls = getActiveTTClass();
   if (!cls || !ttSelectedStudentName) return;
+  const { levelName, round } = getActiveTTLevelBucket(cls);
   const patch = { date: value };
   if (value.trim()) patch.completed = true;
-  updateTTStudentRecord(cls.id, ttSelectedStudentName, ensureTTState().activeRound, patch, true);
+  updateTTStudentRecord(cls, levelName, ttSelectedStudentName, round, patch, true);
 }
 
 function ttToggleCompleted() {
   const cls = getActiveTTClass();
   if (!cls || !ttSelectedStudentName) return;
-  const round = ensureTTState().activeRound;
-  const curr = getTTStudentRecord(getActiveTTTerm(), cls.id, ttSelectedStudentName, round);
-  updateTTStudentRecord(cls.id, ttSelectedStudentName, round, { completed: !curr.completed });
+  const { levelName, round } = getActiveTTLevelBucket(cls);
+  const curr = getTTStudentRecord(cls, levelName, ttSelectedStudentName, round);
+  updateTTStudentRecord(cls, levelName, ttSelectedStudentName, round, { completed: !curr.completed });
 }
 
 function ttStampNow() {
   const cls = getActiveTTClass();
   if (!cls || !ttSelectedStudentName) return;
-  const round = ensureTTState().activeRound;
-  const curr = getTTStudentRecord(getActiveTTTerm(), cls.id, ttSelectedStudentName, round);
-  updateTTStudentRecord(cls.id, ttSelectedStudentName, round, {
+  const { levelName, round } = getActiveTTLevelBucket(cls);
+  const curr = getTTStudentRecord(cls, levelName, ttSelectedStudentName, round);
+  updateTTStudentRecord(cls, levelName, ttSelectedStudentName, round, {
     date: getTTNowDateMD(),
     time: curr.contactMethod === 'phone' ? getTTNowTimeHHMM() : curr.time,
     completed: true
@@ -1227,21 +1342,21 @@ function ttStampNow() {
 function ttTogglePhrase(phrase) {
   const cls = getActiveTTClass();
   if (!cls || !ttSelectedStudentName) return;
-  const round = ensureTTState().activeRound;
-  const curr = getTTStudentRecord(getActiveTTTerm(), cls.id, ttSelectedStudentName, round);
+  const { levelName, round } = getActiveTTLevelBucket(cls);
+  const curr = getTTStudentRecord(cls, levelName, ttSelectedStudentName, round);
   const lines = String(curr.notesA || '').split('\n').map(l => l.trim()).filter(Boolean);
   const idx = lines.indexOf(phrase);
   const nextLines = idx >= 0 ? lines.filter((_, i) => i !== idx) : [...lines, phrase];
-  updateTTStudentRecord(cls.id, ttSelectedStudentName, round, { notesA: nextLines.join('\n') });
+  updateTTStudentRecord(cls, levelName, ttSelectedStudentName, round, { notesA: nextLines.join('\n') });
 }
 
 function ttQuickParent(text) {
   const cls = getActiveTTClass();
   if (!cls || !ttSelectedStudentName) return;
-  const round = ensureTTState().activeRound;
-  const curr = getTTStudentRecord(getActiveTTTerm(), cls.id, ttSelectedStudentName, round);
+  const { levelName, round } = getActiveTTLevelBucket(cls);
+  const curr = getTTStudentRecord(cls, levelName, ttSelectedStudentName, round);
   if (text === '沒問題' || text === '無問題') {
-    updateTTStudentRecord(cls.id, ttSelectedStudentName, round, { notesB: text });
+    updateTTStudentRecord(cls, levelName, ttSelectedStudentName, round, { notesB: text });
     return;
   }
   const existing = String(curr.notesB || '').trim();
@@ -1249,14 +1364,15 @@ function ttQuickParent(text) {
   if (existing && existing !== '沒問題' && existing !== '無問題') {
     nextB = existing.includes(text) ? existing : `${existing}\n${text}`;
   }
-  updateTTStudentRecord(cls.id, ttSelectedStudentName, round, { notesB: nextB });
+  updateTTStudentRecord(cls, levelName, ttSelectedStudentName, round, { notesB: nextB });
 }
 
 function ttCopyFromTT1() {
   const cls = getActiveTTClass();
   if (!cls || !ttSelectedStudentName) return;
-  const tt1 = getTTStudentRecord(getActiveTTTerm(), cls.id, ttSelectedStudentName, 1);
-  updateTTStudentRecord(cls.id, ttSelectedStudentName, 2, { notesA: tt1.notesA });
+  const { levelName } = getActiveTTLevelBucket(cls);
+  const tt1 = getTTStudentRecord(cls, levelName, ttSelectedStudentName, 1);
+  updateTTStudentRecord(cls, levelName, ttSelectedStudentName, 2, { notesA: tt1.notesA });
   showToast('已帶入第 1 次評語，可直接微調');
 }
 
@@ -1270,25 +1386,41 @@ function ttAppendMakeupReminder() {
   ttTogglePhrase(line);
 }
 
-// ==================== 新學期 Modal ====================
-function ttOpenNewTermModal() {
-  const name = prompt('請輸入新學期名稱（例如：2027 夏季班）：\n建立後會沿用所有班級名單，舊學期紀錄仍會保留。');
-  if (!name || !name.trim()) return;
-  const tt = ensureTTState();
-  const prevTerm = getActiveTTTerm();
-  const newTerm = {
-    id: 'tt_term_' + Date.now(),
-    name: name.trim(),
-    createdAt: new Date().toISOString(),
-    classMeta: JSON.parse(JSON.stringify(prevTerm.classMeta || {})),
-    records: {}
-  };
-  tt.terms.unshift(newTerm);
-  tt.activeTermId = newTerm.id;
-  tt.activeRound = 1;
+// ==================== 該班新增級數（升等 / 補建舊級數） ====================
+function ttOpenNewLevelModal() {
+  const cls = getActiveTTClass();
+  if (!cls) return;
+  const cs = ensureTTClassState(cls);
+  const suggested = suggestNextLevelName(cs.activeLevel) || '';
+  const input = prompt(
+    `為「${cls.name}」新增一個電訪級數紀錄（例如：TEPI10、TEPI22）：\n舊級數（${cs.activeLevel}）的紀錄會完整保留，隨時可切換查看。`,
+    suggested
+  );
+  if (!input || !input.trim()) return;
+  const newLvl = input.trim();
+  if (!cs.levels[newLvl]) {
+    const prevMeta = cs.levels[cs.activeLevel] ? cs.levels[cs.activeLevel].meta : null;
+    cs.levels[newLvl] = createEmptyTTLevelBucket(newLvl, prevMeta);
+  }
+  cs.activeLevel = newLvl;
+  cs.activeRound = 1;
+
+  if (appData.levels && !appData.levels.includes(newLvl)) {
+    appData.levels.push(newLvl);
+  }
+  if (cls.level !== newLvl) {
+    const syncClassLevel = confirm(
+      `要順便把「班級與名單」中「${cls.name}」目前的綁定級數也更新為 ${newLvl} 嗎？\n（若只是補建舊級數紀錄，按「取消」即可，不會影響補課追蹤）`
+    );
+    if (syncClassLevel) {
+      cls.level = newLvl;
+    }
+  }
+
   saveData();
+  refreshAllViews();
   renderTTCallsView();
-  showToast(`已建立新學期「${newTerm.name}」`);
+  showToast(`已為「${cls.name}」切換至級數 ${newLvl}`);
 }
 
 // ==================== 常用語庫 Modal ====================
@@ -1411,9 +1543,9 @@ function ttSetXmlCellValue(xml, cellRef, value) {
   );
 }
 
-function ttPatchSheetXml(sheetXml, cls, term, round, offset, autoFillHeader) {
+function ttPatchSheetXml(sheetXml, cls, levelName, round, offset, autoFillHeader) {
   let xml = sheetXml;
-  const meta = getTTClassMeta(term, cls);
+  const meta = getTTClassMeta(cls, levelName);
   if (autoFillHeader) {
     const classCodeText = meta.classCode.trim() ? ` Class Code: ${meta.classCode.trim()}` : ' Class Code:';
     const teacherText = meta.teacher.trim() ? `Teacher: ${meta.teacher.trim()}` : 'Teacher:';
@@ -1440,7 +1572,7 @@ function ttPatchSheetXml(sheetXml, cls, term, round, offset, autoFillHeader) {
       xml = ttSetXmlCellValue(xml, `M${r}`, '');
       continue;
     }
-    const rec = getTTStudentRecord(term, cls.id, sName, round);
+    const rec = getTTStudentRecord(cls, levelName, sName, round);
     xml = ttSetXmlCellValue(xml, `A${r}`, sName.trim());
     xml = ttSetXmlCellValue(xml, `B${r}`, rec.contactMethod === 'in_person' ? '面談' : '');
     xml = ttSetXmlCellValue(xml, `D${r}`, (rec.date || '').trim());
@@ -1459,8 +1591,7 @@ async function ttExportDirectorExcel() {
     return;
   }
   const tt = ensureTTState();
-  const term = getActiveTTTerm();
-  const round = tt.activeRound;
+  const { levelName, round } = getActiveTTLevelBucket(cls);
 
   try {
     const res = await fetch('./template.xlsx');
@@ -1472,8 +1603,8 @@ async function ttExportDirectorExcel() {
     const s2 = zip.file('xl/worksheets/sheet2.xml');
     if (!s1 || !s2) throw new Error('範本檔工作表結構異常');
 
-    zip.file('xl/worksheets/sheet1.xml', ttPatchSheetXml(await s1.async('string'), cls, term, round, 0, tt.autoFillHeader));
-    zip.file('xl/worksheets/sheet2.xml', ttPatchSheetXml(await s2.async('string'), cls, term, round, 10, tt.autoFillHeader));
+    zip.file('xl/worksheets/sheet1.xml', ttPatchSheetXml(await s1.async('string'), cls, levelName, round, 0, tt.autoFillHeader));
+    zip.file('xl/worksheets/sheet2.xml', ttPatchSheetXml(await s2.async('string'), cls, levelName, round, 10, tt.autoFillHeader));
 
     const blob = await zip.generateAsync({
       type: 'blob',
@@ -1482,7 +1613,8 @@ async function ttExportDirectorExcel() {
     const now = new Date();
     const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
     const safeName = (cls.name || '班級').replace(/[\\/:*?"<>|]/g, '_');
-    const fileName = `${safeName}_TT${round}_${ymd}.xlsx`;
+    const safeLvl = (levelName || '').replace(/[\\/:*?"<>|]/g, '_');
+    const fileName = `${safeName}_${safeLvl}_TT${round}_${ymd}.xlsx`;
 
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1514,7 +1646,8 @@ function renderTTImportModal() {
   const body = document.getElementById('tt-import-modal-body');
   if (!body) return;
   const cls = getActiveTTClass();
-  const round = ensureTTState().activeRound;
+  const activeInfo = cls ? getActiveTTLevelBucket(cls) : { levelName: '', round: 1 };
+  const round = activeInfo.round;
 
   body.innerHTML = `
     <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-4">
@@ -1526,7 +1659,7 @@ function renderTTImportModal() {
       <div class="space-y-3">
         <div class="rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 p-5 text-center space-y-2">
           <div class="text-sm font-bold">選擇你原本的電訪表 (.xls / .xlsx)</div>
-          <p class="text-xs text-slate-500">會自動抓出全班學生與原本電訪紀錄，可直接建立成共用班級或匯入目前班級！</p>
+          <p class="text-xs text-slate-500">會自動抓出全班學生與原本電訪紀錄，可直接建立成共用班級或匯入目前班級指定級數！</p>
           <label class="inline-flex items-center px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold cursor-pointer hover:bg-brand-700">
             選擇 Excel 檔案
             <input type="file" accept=".xls,.xlsx,.ods" onchange="ttHandleExcelFile(event)" class="hidden" />
@@ -1540,7 +1673,7 @@ function renderTTImportModal() {
             </div>
             <div class="grid grid-cols-2 gap-2">
               <input type="text" id="tt-imp-cls-name" value="${escapeHtml(ttPendingExcelImport.suggestedName)}" placeholder="班級名稱" class="h-[36px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs" />
-              <input type="text" id="tt-imp-cls-level" value="${escapeHtml(ttPendingExcelImport.suggestedCode)}" placeholder="級數/Class Code" class="h-[36px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs" />
+              <input type="text" id="tt-imp-cls-level" value="${escapeHtml(ttPendingExcelImport.suggestedCode)}" placeholder="級數 (如 TEPI09)" class="h-[36px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs" />
             </div>
             <label class="flex items-center gap-2 text-xs cursor-pointer">
               <input type="checkbox" id="tt-imp-with-rec" checked class="rounded text-brand-600" />
@@ -1556,7 +1689,7 @@ function renderTTImportModal() {
     ` : `
       <div class="space-y-3">
         <div class="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl space-y-1">
-          <div class="font-bold text-slate-700 dark:text-slate-200">自動配對目前班級「${escapeHtml(cls ? cls.name : '無')}」第 ${round} 次電訪：</div>
+          <div class="font-bold text-slate-700 dark:text-slate-200">自動配對「${escapeHtml(cls ? cls.name : '無')} · ${escapeHtml(activeInfo.levelName)}」第 ${round} 次電訪：</div>
           <pre class="text-[11px] bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700 overflow-x-auto">Allen 12/9 面談 口96 筆92 上課互動佳 作業優 沒問題\nRoy 12/17 19:30 口88 筆84 單字ok 家長:希望多練口說</pre>
         </div>
         <textarea id="tt-memo-textarea" rows="6" placeholder="把手機備忘錄貼在這裡…" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-3 text-sm outline-none"></textarea>
@@ -1642,14 +1775,12 @@ async function ttHandleExcelFile(ev) {
 function ttCommitExcelImport(mode) {
   if (!ttPendingExcelImport) return;
   const tt = ensureTTState();
-  const term = getActiveTTTerm();
-  const round = tt.activeRound;
   const withRec = document.getElementById('tt-imp-with-rec')?.checked;
+  const clsLevel = (document.getElementById('tt-imp-cls-level')?.value || '').trim() || ttPendingExcelImport.suggestedCode || 'TEPI09';
 
   let targetCls = getActiveTTClass();
   if (mode === 'new_class' || !targetCls) {
     const clsName = (document.getElementById('tt-imp-cls-name')?.value || '').trim() || ttPendingExcelImport.suggestedName;
-    const clsLevel = (document.getElementById('tt-imp-cls-level')?.value || '').trim() || 'TEPI09';
     if (!appData.levels.includes(clsLevel)) appData.levels.push(clsLevel);
     targetCls = {
       id: 'cls_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
@@ -1660,7 +1791,6 @@ function ttCommitExcelImport(mode) {
     appData.classes.push(targetCls);
     tt.activeClassId = targetCls.id;
   } else {
-    // 合併缺少的學生到現有班級（上限18）
     const existingLower = new Set((targetCls.students || []).map(s => s.toLowerCase()));
     ttPendingExcelImport.students.forEach(s => {
       if ((targetCls.students || []).length < 18 && !existingLower.has(s.name.toLowerCase())) {
@@ -1670,15 +1800,22 @@ function ttCommitExcelImport(mode) {
     });
   }
 
+  const cs = ensureTTClassState(targetCls);
+  if (!cs.levels[clsLevel]) {
+    cs.levels[clsLevel] = createEmptyTTLevelBucket(clsLevel);
+  }
+  cs.activeLevel = clsLevel;
+  const round = cs.activeRound;
+
   if (withRec) {
-    if (!term.records) term.records = {};
-    if (!term.records[targetCls.id]) term.records[targetCls.id] = {};
+    const bucket = cs.levels[clsLevel];
+    if (!bucket.records) bucket.records = {};
     const key = round === 2 ? 'tt2' : 'tt1';
     ttPendingExcelImport.students.forEach(s => {
-      if (!term.records[targetCls.id][s.name]) {
-        term.records[targetCls.id][s.name] = { tt1: createEmptyTTRecord(), tt2: createEmptyTTRecord() };
+      if (!bucket.records[s.name]) {
+        bucket.records[s.name] = { tt1: createEmptyTTRecord(), tt2: createEmptyTTRecord() };
       }
-      term.records[targetCls.id][s.name][key] = Object.assign(createEmptyTTRecord(), {
+      bucket.records[s.name][key] = Object.assign(createEmptyTTRecord(), {
         contactMethod: s.contactMethod,
         date: s.date,
         time: s.time,
@@ -1694,7 +1831,7 @@ function ttCommitExcelImport(mode) {
   ttCloseImportModal();
   refreshAllViews();
   renderTTCallsView();
-  showToast(`已匯入「${targetCls.name}」共 ${ttPendingExcelImport.students.length} 位學生`);
+  showToast(`已匯入「${targetCls.name} · ${clsLevel}」共 ${ttPendingExcelImport.students.length} 位學生`);
 }
 
 function ttApplyMemoImport() {
@@ -1703,8 +1840,7 @@ function ttApplyMemoImport() {
   const raw = document.getElementById('tt-memo-textarea')?.value || '';
   const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const students = [...(cls.students || [])].sort((a, b) => b.length - a.length);
-  const round = ensureTTState().activeRound;
-  const term = getActiveTTTerm();
+  const { levelName, round } = getActiveTTLevelBucket(cls);
   let matchedCount = 0;
 
   lines.forEach(line => {
@@ -1742,12 +1878,12 @@ function ttApplyMemoImport() {
 
     const cleaned = rest.replace(/\s{2,}/g, '\n').replace(/^[，,、\s]+|[，,、\s]+$/g, '').trim();
     if (cleaned) {
-      const curr = getTTStudentRecord(term, cls.id, stu, round);
+      const curr = getTTStudentRecord(cls, levelName, stu, round);
       patch.notesA = curr.notesA && curr.notesA.trim() ? `${curr.notesA.trim()}\n${cleaned}` : cleaned;
     }
 
     if (Object.keys(patch).length) {
-      updateTTStudentRecord(cls.id, stu, round, patch, true);
+      updateTTStudentRecord(cls, levelName, stu, round, patch, true);
       matchedCount++;
     }
   });

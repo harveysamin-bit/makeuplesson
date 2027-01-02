@@ -774,7 +774,7 @@
       });
 
       out.ttCalls = typeof normalizeTTCallsData === 'function'
-        ? normalizeTTCallsData(raw.ttCalls)
+        ? normalizeTTCallsData(raw.ttCalls, out.classes)
         : (raw.ttCalls || null);
 
       return out;
@@ -4311,6 +4311,6 @@ Script.complete();
       initSupabase();
     });
   </script>
-  <script src="./tt-calls.js?v=20270102e"></script>
+  <script src="./tt-calls.js?v=20270102f"></script>
 </body>
 </html>
