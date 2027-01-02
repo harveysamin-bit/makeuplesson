@@ -1,36 +1,103 @@
 // ==================== TT 電訪紀錄模組（與請假補課共用名單與 Supabase 雲端同步） ====================
 
+const TT_PHRASES_VERSION = 2;
+
+const TT_V1_DEFAULT_SET = new Set([
+  '上課與外師互動佳', '上課互動沒問題', '上課參與度佳', '回答大聲清楚',
+  '上課較少主動發言，但回答正確率ok', '上課偶有分心狀況', '整體吸收狀況沒問題', '與前半期狀況相異不大',
+  '作業表現優良', '作業表現ok', '作業偶有粗心狀況，需多檢查', '作業後半期粗心有改進',
+  '作業有不會的地方會主動問助教', '偶有作業未寫或未帶狀況',
+  '單字表現優', '單字表現ok', '單字部分有加強空間', '單字尚待加強', '單字後半期有進步'
+]);
+
+const TT_TIERED_DEFAULTS = {
+  interaction: {
+    weak: [
+      '上課較易分心，需要老師多提醒',
+      '上課偶有分心狀況',
+      '上課句型與回答偶有搞混，會再多觀察',
+      '上課較被動，較少主動舉手發言'
+    ],
+    mid: [
+      '上課較少主動發言，但回答正確率ok',
+      '上課回答狀況ok，整體吸收穩定',
+      '上課互動沒問題'
+    ],
+    strong: [
+      '上課參與度佳，專注度良好',
+      '上課與外師互動佳',
+      '上課與外師互動佳，回答大聲清楚',
+      '與外師互動非常積極，常主動舉手發言'
+    ]
+  },
+  homework: {
+    weak: [
+      '偶有作業未寫或未帶狀況，請家長協助留意',
+      '作業需要花較多時間與心力完成',
+      '作業較容易粗心，建議寫完再多檢查',
+      '下課訂正需要提醒較多次'
+    ],
+    mid: [
+      '作業偶有小粗心，整體狀況ok',
+      '作業後半期粗心狀況有改進',
+      '作業表現ok，皆能準時完成'
+    ],
+    strong: [
+      '作業有不會的地方會主動問助教',
+      '作業表現佳，正確率高',
+      '作業表現優良，書寫認真仔細'
+    ]
+  },
+  vocab: {
+    weak: [
+      '單字尚待加強，建議在家多複習拼寫',
+      '單字部分仍有加強空間',
+      '單字小考偶有不穩，需多複習'
+    ],
+    mid: [
+      '單字後半期有進步，但仍有加強空間',
+      '單字表現ok',
+      '單字表現穩定，沒問題'
+    ],
+    strong: [
+      '單字表現佳，小考成績穩定',
+      '單字表現優',
+      '單字及作業表現皆優良'
+    ]
+  }
+};
+
+const TT_DEFAULT_TIERS = {};
+Object.keys(TT_TIERED_DEFAULTS).forEach(cat => {
+  ['weak', 'mid', 'strong'].forEach(tier => {
+    TT_TIERED_DEFAULTS[cat][tier].forEach(p => {
+      TT_DEFAULT_TIERS[p] = tier;
+    });
+  });
+});
+
 const TT_DEFAULT_PHRASES = {
   interaction: [
-    '上課與外師互動佳',
-    '上課互動沒問題',
-    '上課參與度佳',
-    '回答大聲清楚',
-    '上課較少主動發言，但回答正確率ok',
-    '上課偶有分心狀況',
-    '整體吸收狀況沒問題',
-    '與前半期狀況相異不大'
+    ...TT_TIERED_DEFAULTS.interaction.weak,
+    ...TT_TIERED_DEFAULTS.interaction.mid,
+    ...TT_TIERED_DEFAULTS.interaction.strong
   ],
   homework: [
-    '作業表現優良',
-    '作業表現ok',
-    '作業偶有粗心狀況，需多檢查',
-    '作業後半期粗心有改進',
-    '作業有不會的地方會主動問助教',
-    '偶有作業未寫或未帶狀況'
+    ...TT_TIERED_DEFAULTS.homework.weak,
+    ...TT_TIERED_DEFAULTS.homework.mid,
+    ...TT_TIERED_DEFAULTS.homework.strong
   ],
   vocab: [
-    '單字表現優',
-    '單字表現ok',
-    '單字部分有加強空間',
-    '單字尚待加強',
-    '單字後半期有進步'
+    ...TT_TIERED_DEFAULTS.vocab.weak,
+    ...TT_TIERED_DEFAULTS.vocab.mid,
+    ...TT_TIERED_DEFAULTS.vocab.strong
   ],
   extra: [
+    '與前半期狀況相異不大',
+    '這半期整體有明顯進步',
+    '整體吸收狀況沒問題',
     '考試容易粗心',
-    '吸收速度較慢，閱讀較弱',
-    '下課訂正需要多提醒',
-    '單字及作業表現優良'
+    '吸收速度較慢，閱讀較弱'
   ],
   parent: [
     '沒問題',
@@ -40,6 +107,45 @@ const TT_DEFAULT_PHRASES = {
     '家長反映聽力/語速需適應'
   ]
 };
+
+const TT_TIER_META = {
+  weak: {
+    label: '弱',
+    fullLabel: '弱｜待加強',
+    badgeClass: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+    idleClass: 'bg-rose-50/75 dark:bg-rose-950/25 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800/70 hover:border-rose-400',
+    activeClass: 'bg-rose-600 text-white border-rose-600 shadow-xs'
+  },
+  mid: {
+    label: '中',
+    fullLabel: '中｜普通穩定',
+    badgeClass: 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+    idleClass: 'bg-sky-50/75 dark:bg-sky-950/25 text-sky-900 dark:text-sky-200 border-sky-200 dark:border-sky-800/70 hover:border-sky-400',
+    activeClass: 'bg-sky-600 text-white border-sky-600 shadow-xs'
+  },
+  strong: {
+    label: '強',
+    fullLabel: '強｜良好優良',
+    badgeClass: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+    idleClass: 'bg-emerald-50/75 dark:bg-emerald-950/25 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70 hover:border-emerald-400',
+    activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+  },
+  custom: {
+    label: '自訂',
+    fullLabel: '其他／自訂',
+    badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+    idleClass: 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-brand-400',
+    activeClass: 'bg-brand-600 text-white border-brand-600 shadow-xs'
+  }
+};
+
+function getTTPhraseTier(phrase) {
+  const tt = appData && appData.ttCalls;
+  if (tt && tt.phraseTiers && tt.phraseTiers[phrase]) {
+    return tt.phraseTiers[phrase];
+  }
+  return TT_DEFAULT_TIERS[phrase] || 'custom';
+}
 
 const TT_PHRASE_CATS = [
   { key: 'interaction', label: '上課與外師互動', target: 'A' },
@@ -109,6 +215,8 @@ function getDefaultTTCallsData() {
         records: {}
       }
     ],
+    phrasesVersion: TT_PHRASES_VERSION,
+    phraseTiers: {},
     phrases: {
       interaction: [...TT_DEFAULT_PHRASES.interaction],
       homework: [...TT_DEFAULT_PHRASES.homework],
@@ -161,18 +269,36 @@ function normalizeTTCallsData(raw) {
       })
     : def.terms;
 
+  const isUpgradingPhrases = Number(raw.phrasesVersion || 1) < TT_PHRASES_VERSION;
   const phrases = {};
   Object.keys(TT_DEFAULT_PHRASES).forEach(k => {
-    phrases[k] = raw.phrases && Array.isArray(raw.phrases[k])
+    const existing = raw.phrases && Array.isArray(raw.phrases[k])
       ? raw.phrases[k].map(String).filter(Boolean)
-      : [...TT_DEFAULT_PHRASES[k]];
+      : null;
+    if (!existing) {
+      phrases[k] = [...TT_DEFAULT_PHRASES[k]];
+    } else if (isUpgradingPhrases && (k === 'interaction' || k === 'homework' || k === 'vocab')) {
+      // 升級為「弱→中→強」分級預設詞，同時保留使用者原本自行新增的自訂詞
+      const base = [...TT_DEFAULT_PHRASES[k]];
+      const baseSet = new Set(base);
+      const userCustom = existing.filter(p => !baseSet.has(p) && !TT_V1_DEFAULT_SET.has(p));
+      phrases[k] = [...base, ...userCustom];
+    } else {
+      phrases[k] = existing;
+    }
   });
+
+  const phraseTiers = raw.phraseTiers && typeof raw.phraseTiers === 'object'
+    ? Object.assign({}, raw.phraseTiers)
+    : {};
 
   return {
     activeTermId: terms.some(t => t.id === raw.activeTermId) ? raw.activeTermId : terms[0].id,
     activeClassId: String(raw.activeClassId || ''),
     activeRound: raw.activeRound === 2 ? 2 : 1,
     autoFillHeader: raw.autoFillHeader !== false,
+    phrasesVersion: TT_PHRASES_VERSION,
+    phraseTiers,
     terms,
     phrases
   };
@@ -704,18 +830,7 @@ function renderTTEditorHtml(activeCls, term, round, studentName, isMobile) {
               }">${c.label}</button>
             `).join('')}
           </div>
-          <div class="flex flex-wrap gap-1.5">
-            ${activePhrases.map(p => {
-              const on = selectedLines.has(p);
-              return `
-                <button type="button" onclick="ttTogglePhrase('${escapeJsAttr(p)}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border text-left transition ${
-                  on
-                    ? 'bg-brand-600 text-white border-brand-600'
-                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-brand-400'
-                }">${on ? '✓ ' : '+ '}${escapeHtml(p)}</button>
-              `;
-            }).join('')}
-          </div>
+          ${renderTTPhraseChipsAreaHtml(ttActivePhraseCat, activePhrases, selectedLines)}
           <textarea id="tt-notes-a-input" rows="4" placeholder="點選上方常用語或自由輸入（上課與外師互動、作業、單字狀況…）" oninput="ttOnTextInput('notesA', this.value)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm leading-relaxed outline-none focus:border-brand-500">${escapeHtml(rec.notesA)}</textarea>
         </div>
 
@@ -759,6 +874,59 @@ function renderTTEditorHtml(activeCls, term, round, studentName, isMobile) {
         <span class="text-xs font-semibold text-slate-500">${stuIdx + 1} / ${students.length}</span>
         <button type="button" onclick="ttStepStudent(1)" ${stuIdx >= students.length - 1 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold disabled:opacity-40">下一位 →</button>
       </div>
+    </div>
+  `;
+}
+
+function renderTTPhraseChipsAreaHtml(catKey, phrasesList, selectedLines) {
+  const isTieredCat = catKey === 'interaction' || catKey === 'homework' || catKey === 'vocab';
+  if (!isTieredCat) {
+    return `
+      <div class="flex flex-wrap gap-1.5">
+        ${phrasesList.map(p => {
+          const on = selectedLines.has(p);
+          return `
+            <button type="button" onclick="ttTogglePhrase('${escapeJsAttr(p)}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border text-left transition ${
+              on
+                ? 'bg-brand-600 text-white border-brand-600'
+                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+            }">${on ? '✓ ' : '+ '}${escapeHtml(p)}</button>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  const groups = { weak: [], mid: [], strong: [], custom: [] };
+  phrasesList.forEach(p => {
+    const t = getTTPhraseTier(p);
+    if (groups[t]) groups[t].push(p);
+    else groups.custom.push(p);
+  });
+
+  const order = ['weak', 'mid', 'strong', 'custom'];
+  return `
+    <div class="space-y-2">
+      ${order.map(tierKey => {
+        const list = groups[tierKey];
+        if (!list.length) return '';
+        const meta = TT_TIER_META[tierKey];
+        return `
+          <div class="flex items-start gap-2">
+            <span class="shrink-0 mt-1 px-1.5 py-0.5 rounded-md border text-[10px] font-extrabold ${meta.badgeClass}">${meta.label}</span>
+            <div class="flex flex-wrap gap-1.5 flex-1">
+              ${list.map(p => {
+                const on = selectedLines.has(p);
+                return `
+                  <button type="button" onclick="ttTogglePhrase('${escapeJsAttr(p)}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border text-left transition ${
+                    on ? meta.activeClass : meta.idleClass
+                  }">${on ? '✓ ' : '+ '}${escapeHtml(p)}</button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('')}
     </div>
   `;
 }
@@ -1018,6 +1186,7 @@ function renderTTPhraseModal() {
   if (!body) return;
   const tt = ensureTTState();
   const items = (tt.phrases && tt.phrases[ttPhraseMgrCat]) || [];
+  const isTieredCat = ttPhraseMgrCat === 'interaction' || ttPhraseMgrCat === 'homework' || ttPhraseMgrCat === 'vocab';
   body.innerHTML = `
     <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 border-b border-slate-200 dark:border-slate-800">
       ${TT_PHRASE_CATS.map(c => `
@@ -1027,16 +1196,30 @@ function renderTTPhraseModal() {
       `).join('')}
     </div>
     <div class="flex gap-2 pt-3">
+      ${isTieredCat ? `
+        <select id="tt-new-phrase-tier" class="h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-xs font-bold outline-none">
+          <option value="weak">弱</option>
+          <option value="mid" selected>中</option>
+          <option value="strong">強</option>
+        </select>
+      ` : ''}
       <input type="text" id="tt-new-phrase-input" placeholder="輸入你想新增的常用評語…" onkeydown="if(event.key==='Enter')ttAddCustomPhrase()" class="flex-1 h-[38px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-sm outline-none" />
       <button type="button" onclick="ttAddCustomPhrase()" class="px-4 h-[38px] rounded-xl bg-brand-600 text-white text-xs font-bold">新增</button>
     </div>
     <div class="space-y-1.5 pt-3 max-h-60 overflow-y-auto">
-      ${items.map((p, i) => `
-        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs">
-          <span>${escapeHtml(p)}</span>
-          <button type="button" onclick="ttRemoveCustomPhrase(${i})" class="text-rose-500 hover:text-rose-700 font-bold px-1.5">✕</button>
-        </div>
-      `).join('')}
+      ${items.map((p, i) => {
+        const t = isTieredCat ? getTTPhraseTier(p) : null;
+        const tMeta = t ? TT_TIER_META[t] : null;
+        return `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              ${tMeta ? `<span class="shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-bold ${tMeta.badgeClass}">${tMeta.label}</span>` : ''}
+              <span class="truncate">${escapeHtml(p)}</span>
+            </div>
+            <button type="button" onclick="ttRemoveCustomPhrase(${i})" class="text-rose-500 hover:text-rose-700 font-bold px-1.5 shrink-0">✕</button>
+          </div>
+        `;
+      }).join('')}
     </div>
   `;
 }
@@ -1046,6 +1229,11 @@ function ttAddCustomPhrase() {
   const val = inp ? inp.value.trim() : '';
   if (!val) return;
   const tt = ensureTTState();
+  const tierSel = document.getElementById('tt-new-phrase-tier');
+  if (tierSel && tierSel.value) {
+    if (!tt.phraseTiers) tt.phraseTiers = {};
+    tt.phraseTiers[val] = tierSel.value;
+  }
   if (!tt.phrases[ttPhraseMgrCat].includes(val)) {
     tt.phrases[ttPhraseMgrCat].push(val);
     saveData();
@@ -1062,6 +1250,8 @@ function ttRemoveCustomPhrase(idx) {
 
 function ttResetDefaultPhrases() {
   const tt = ensureTTState();
+  tt.phraseTiers = {};
+  tt.phrasesVersion = TT_PHRASES_VERSION;
   tt.phrases = {
     interaction: [...TT_DEFAULT_PHRASES.interaction],
     homework: [...TT_DEFAULT_PHRASES.homework],
