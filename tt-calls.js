@@ -1,13 +1,23 @@
 // ==================== TT 電訪紀錄模組（與請假補課共用名單與 Supabase 雲端同步） ====================
 
-const TT_PHRASES_VERSION = 2;
+const TT_PHRASES_VERSION = 3;
 
-const TT_V1_DEFAULT_SET = new Set([
+const TT_OLD_DEFAULT_SET = new Set([
   '上課與外師互動佳', '上課互動沒問題', '上課參與度佳', '回答大聲清楚',
   '上課較少主動發言，但回答正確率ok', '上課偶有分心狀況', '整體吸收狀況沒問題', '與前半期狀況相異不大',
   '作業表現優良', '作業表現ok', '作業偶有粗心狀況，需多檢查', '作業後半期粗心有改進',
   '作業有不會的地方會主動問助教', '偶有作業未寫或未帶狀況',
-  '單字表現優', '單字表現ok', '單字部分有加強空間', '單字尚待加強', '單字後半期有進步'
+  '單字表現優', '單字表現ok', '單字部分有加強空間', '單字尚待加強', '單字後半期有進步',
+  '上課較易分心，需要老師多提醒', '上課句型與回答偶有搞混，會再多觀察', '上課較被動，較少主動舉手發言',
+  '上課回答狀況ok，整體吸收穩定', '上課參與度佳，專注度良好', '上課與外師互動佳，回答大聲清楚',
+  '與外師互動非常積極，常主動舉手發言', '偶有作業未寫或未帶狀況，請家長協助留意',
+  '作業需要花較多時間與心力完成', '作業較容易粗心，建議寫完再多檢查', '下課訂正需要提醒較多次',
+  '作業偶有小粗心，整體狀況ok', '作業後半期粗心狀況有改進', '作業表現ok，皆能準時完成',
+  '作業表現佳，正確率高', '作業表現優良，書寫認真仔細',
+  '單字尚待加強，建議在家多複習拼寫', '單字部分仍有加強空間', '單字小考偶有不穩，需多複習',
+  '單字後半期有進步，但仍有加強空間', '單字表現穩定，沒問題', '單字表現佳，小考成績穩定', '單字及作業表現皆優良',
+  '這半期整體有明顯進步', '考試容易粗心', '吸收速度較慢，閱讀較弱',
+  '沒問題', '無問題', '請外師多鼓勵孩子發言', '作業有不會再請老師多協助', '家長反映聽力/語速需適應'
 ]);
 
 const TT_TIERED_DEFAULTS = {
@@ -15,36 +25,64 @@ const TT_TIERED_DEFAULTS = {
     weak: [
       '上課較易分心，需要老師多提醒',
       '上課偶有分心狀況',
+      '上課容易與同學聊天，需老師提醒專心',
+      '上課較容易放空，需要點名才能拉回注意力',
+      '開口說英文較害羞，聲音偏小',
+      '對外師指令偶有聽不懂，需要助教再引導',
       '上課句型與回答偶有搞混，會再多觀察',
-      '上課較被動，較少主動舉手發言'
+      '上課較被動，較少主動舉手發言',
+      '上課寫筆記或課堂練習較易排斥、速度偏慢'
     ],
     mid: [
+      '上課大多能專心，偶爾需小提醒',
       '上課較少主動發言，但回答正確率ok',
+      '被點到都能正確回答，鼓勵可更主動舉手',
       '上課回答狀況ok，整體吸收穩定',
+      '能跟上外師語速與節奏，吸收狀況ok',
+      '上課規矩良好，配合度高',
+      '口說發音ok，再多練習會更流暢',
       '上課互動沒問題'
     ],
     strong: [
       '上課參與度佳，專注度良好',
+      '上課非常專注，能緊跟外師節奏',
       '上課與外師互動佳',
       '上課與外師互動佳，回答大聲清楚',
+      '發音清楚標準，口說表達越來越有自信',
+      '外師點名回應快，能用完整句型回答',
+      '課堂活動投入度高，樂於協助同學',
+      '口語表達自然流暢，吸收力佳',
       '與外師互動非常積極，常主動舉手發言'
     ]
   },
   homework: {
     weak: [
       '偶有作業未寫或未帶狀況，請家長協助留意',
+      '作業偶有漏寫頁數或漏題狀況',
+      '不習慣照課本句型寫作，常靠直覺作答',
       '作業需要花較多時間與心力完成',
       '作業較容易粗心，建議寫完再多檢查',
+      '寫字較潦草，建議放慢速度寫工整',
+      '閱讀或長句題型較容易跳過或亂猜',
+      '音檔／線上作業(MyET)較常忘記完成',
       '下課訂正需要提醒較多次'
     ],
     mid: [
       '作業偶有小粗心，整體狀況ok',
+      '大方向觀念正確，細節（大小寫／標點／單複數）需留意',
       '作業後半期粗心狀況有改進',
+      '後半期寫作業速度與正確率都有進步',
+      '作業都能按時繳交，訂正配合度ok',
+      '下課留校訂正都能順利完成',
       '作業表現ok，皆能準時完成'
     ],
     strong: [
       '作業有不會的地方會主動問助教',
       '作業表現佳，正確率高',
+      '作業幾乎全對，極少需要訂正',
+      '字跡工整清晰，看得出來非常用心',
+      '作業準時且完整，線上／音檔練習也都有落實',
+      '訂正速度很快，錯過的題型能記起來',
       '作業表現優良，書寫認真仔細'
     ]
   },
@@ -52,20 +90,56 @@ const TT_TIERED_DEFAULTS = {
     weak: [
       '單字尚待加強，建議在家多複習拼寫',
       '單字部分仍有加強空間',
-      '單字小考偶有不穩，需多複習'
+      '單字小考偶有不穩，需多複習',
+      '單字常唸得出來但拼寫容易漏字母或順序錯',
+      '單字記憶較短暫，考完容易忘記',
+      '較長的單字容易卡關，建議搭配自然發音拆解記憶',
+      '小考前準備較不足，建議提早分天背誦'
     ],
     mid: [
       '單字後半期有進步，但仍有加強空間',
+      '基本單字都ok，少數較長單字需多留意拼法',
+      '單字偶爾一兩個小拼錯，整體狀況ok',
+      '提醒複習後單字成績就有明顯回穩',
       '單字表現ok',
       '單字表現穩定，沒問題'
     ],
     strong: [
       '單字表現佳，小考成績穩定',
+      '單字小考表現非常穩定，幾乎都拿高分',
+      '背單字速度快，長單字也能正確拼出',
+      '單字不僅會拼，上課也能靈活運用在句子中',
+      '單字吸收力強，完全不用擔心',
       '單字表現優',
       '單字及作業表現皆優良'
     ]
+  },
+  exam: {
+    weak: [
+      '這次大考單字拼寫錯的比較多',
+      '這次大考文法／句型觀念錯的比較多',
+      '這次大考閱讀理解題失分較多',
+      '這次大考聽力題偶有漏聽或反應不及',
+      '這次大考口試較緊張，回答偏短或忘詞',
+      '這次大考有漏寫或來不及寫完的狀況'
+    ],
+    mid: [
+      '這次大考主要錯在標點符號、大小寫等小粗心',
+      '這次大考常因沒看清題目或漏掉單複數／時態而失分',
+      '觀念其實都有懂，主要是作答較急容易粗心',
+      '筆試表現ok，口試發音與流暢度可再加強',
+      '口試表現不錯，筆試細節再多檢查會更高分'
+    ],
+    strong: [
+      '這次大考整體表現穩定，觀念紮實',
+      '這次大考筆試與口試表現都很優良',
+      '這次大考口試回答自然流暢、發音清楚',
+      '這次大考較上次有明顯進步'
+    ]
   }
 };
+
+const TT_TIERED_CAT_SET = new Set(['interaction', 'homework', 'vocab', 'exam']);
 
 const TT_DEFAULT_TIERS = {};
 Object.keys(TT_TIERED_DEFAULTS).forEach(cat => {
@@ -92,19 +166,33 @@ const TT_DEFAULT_PHRASES = {
     ...TT_TIERED_DEFAULTS.vocab.mid,
     ...TT_TIERED_DEFAULTS.vocab.strong
   ],
+  exam: [
+    ...TT_TIERED_DEFAULTS.exam.weak,
+    ...TT_TIERED_DEFAULTS.exam.mid,
+    ...TT_TIERED_DEFAULTS.exam.strong
+  ],
   extra: [
     '與前半期狀況相異不大',
     '這半期整體有明顯進步',
+    '後半期整體穩定度比前半期更好',
     '整體吸收狀況沒問題',
-    '考試容易粗心',
-    '吸收速度較慢，閱讀較弱'
+    '考試容易因粗心失分，觀念其實都有懂',
+    '文法句型觀念還在建立中，會持續帶孩子練習',
+    '閱讀理解與長文作答較弱，建議多做閱讀練習',
+    '吸收速度較慢，閱讀較弱',
+    '聽力反應不錯，能抓到關鍵字',
+    '剛升等／換教材適應狀況良好'
   ],
   parent: [
     '沒問題',
     '無問題',
+    '感謝老師用心照顧，目前沒問題',
     '請外師多鼓勵孩子發言',
+    '希望老師上課多點名孩子發言',
     '作業有不會再請老師多協助',
-    '家長反映聽力/語速需適應'
+    '在家會再多督促背單字與檢查作業',
+    '反映孩子對MyET／線上練習較吃力',
+    '反映外師語速較快，孩子還在適應'
   ]
 };
 
@@ -151,6 +239,7 @@ const TT_PHRASE_CATS = [
   { key: 'interaction', label: '上課與外師互動', target: 'A' },
   { key: 'homework', label: '作業狀況', target: 'A' },
   { key: 'vocab', label: '單字狀況', target: 'A' },
+  { key: 'exam', label: '大考考卷狀況', target: 'A' },
   { key: 'extra', label: '吸收與其他', target: 'A' },
   { key: 'parent', label: '家長意見', target: 'B' }
 ];
@@ -164,6 +253,7 @@ let ttMobileEditorOpen = false;
 let ttFilterMode = 'all'; // all | pending | prepped | done
 let ttSearchQuery = '';
 let ttActivePhraseCat = 'interaction';
+let ttActiveTierFilter = 'all'; // all | weak | mid | strong
 let ttShowTT1Ref = true;
 let ttMetaPanelOpen = false;
 let ttPhraseMgrCat = 'interaction';
@@ -221,6 +311,7 @@ function getDefaultTTCallsData() {
       interaction: [...TT_DEFAULT_PHRASES.interaction],
       homework: [...TT_DEFAULT_PHRASES.homework],
       vocab: [...TT_DEFAULT_PHRASES.vocab],
+      exam: [...TT_DEFAULT_PHRASES.exam],
       extra: [...TT_DEFAULT_PHRASES.extra],
       parent: [...TT_DEFAULT_PHRASES.parent]
     }
@@ -277,11 +368,11 @@ function normalizeTTCallsData(raw) {
       : null;
     if (!existing) {
       phrases[k] = [...TT_DEFAULT_PHRASES[k]];
-    } else if (isUpgradingPhrases && (k === 'interaction' || k === 'homework' || k === 'vocab')) {
-      // 升級為「弱→中→強」分級預設詞，同時保留使用者原本自行新增的自訂詞
+    } else if (isUpgradingPhrases) {
+      // 升級為最新版多樣化分級詞庫，同時保留使用者原本自行新增的自訂詞
       const base = [...TT_DEFAULT_PHRASES[k]];
       const baseSet = new Set(base);
-      const userCustom = existing.filter(p => !baseSet.has(p) && !TT_V1_DEFAULT_SET.has(p));
+      const userCustom = existing.filter(p => !baseSet.has(p) && !TT_OLD_DEFAULT_SET.has(p));
       phrases[k] = [...base, ...userCustom];
     } else {
       phrases[k] = existing;
@@ -879,7 +970,7 @@ function renderTTEditorHtml(activeCls, term, round, studentName, isMobile) {
 }
 
 function renderTTPhraseChipsAreaHtml(catKey, phrasesList, selectedLines) {
-  const isTieredCat = catKey === 'interaction' || catKey === 'homework' || catKey === 'vocab';
+  const isTieredCat = TT_TIERED_CAT_SET.has(catKey);
   if (!isTieredCat) {
     return `
       <div class="flex flex-wrap gap-1.5">
@@ -904,9 +995,31 @@ function renderTTPhraseChipsAreaHtml(catKey, phrasesList, selectedLines) {
     else groups.custom.push(p);
   });
 
-  const order = ['weak', 'mid', 'strong', 'custom'];
+  const filterBar = `
+    <div class="flex items-center gap-1.5 pb-1">
+      <span class="text-[11px] font-semibold text-slate-400">快速篩選：</span>
+      ${[
+        { id: 'all', label: '全部', cls: 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900' },
+        { id: 'weak', label: '弱', cls: 'bg-rose-600 text-white' },
+        { id: 'mid', label: '中', cls: 'bg-sky-600 text-white' },
+        { id: 'strong', label: '強', cls: 'bg-emerald-600 text-white' }
+      ].map(f => `
+        <button type="button" onclick="ttSetTierFilter('${f.id}')" class="px-2 py-0.5 rounded-md text-[11px] font-bold transition ${
+          ttActiveTierFilter === f.id
+            ? f.cls
+            : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+        }">${f.label}</button>
+      `).join('')}
+    </div>
+  `;
+
+  const order = ttActiveTierFilter === 'all'
+    ? ['weak', 'mid', 'strong', 'custom']
+    : [ttActiveTierFilter];
+
   return `
     <div class="space-y-2">
+      ${filterBar}
       ${order.map(tierKey => {
         const list = groups[tierKey];
         if (!list.length) return '';
@@ -1057,6 +1170,12 @@ function ttToggleTT1Ref() {
 
 function ttSelectPhraseCat(cat) {
   ttActivePhraseCat = cat;
+  ttActiveTierFilter = 'all';
+  renderTTCallsView();
+}
+
+function ttSetTierFilter(tier) {
+  ttActiveTierFilter = tier;
   renderTTCallsView();
 }
 
@@ -1186,7 +1305,7 @@ function renderTTPhraseModal() {
   if (!body) return;
   const tt = ensureTTState();
   const items = (tt.phrases && tt.phrases[ttPhraseMgrCat]) || [];
-  const isTieredCat = ttPhraseMgrCat === 'interaction' || ttPhraseMgrCat === 'homework' || ttPhraseMgrCat === 'vocab';
+  const isTieredCat = TT_TIERED_CAT_SET.has(ttPhraseMgrCat);
   body.innerHTML = `
     <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 border-b border-slate-200 dark:border-slate-800">
       ${TT_PHRASE_CATS.map(c => `
@@ -1256,6 +1375,7 @@ function ttResetDefaultPhrases() {
     interaction: [...TT_DEFAULT_PHRASES.interaction],
     homework: [...TT_DEFAULT_PHRASES.homework],
     vocab: [...TT_DEFAULT_PHRASES.vocab],
+    exam: [...TT_DEFAULT_PHRASES.exam],
     extra: [...TT_DEFAULT_PHRASES.extra],
     parent: [...TT_DEFAULT_PHRASES.parent]
   };
