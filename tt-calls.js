@@ -594,11 +594,9 @@ function renderTTCallsView() {
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 space-y-3 shadow-2xs">
       <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5">
         <div class="flex items-center gap-2 flex-wrap">
-          <div class="relative inline-flex items-center h-[38px]">
-            <select onchange="ttSwitchTerm(this.value)" class="tt-select h-[38px] rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 pl-3 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
-              ${tt.terms.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === term.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
-            </select>
-          </div>
+          <select onchange="ttSwitchTerm(this.value)" class="h-[38px] py-[9px] leading-4 sm:py-[10px] rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none">
+            ${tt.terms.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === term.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
+          </select>
           <button type="button" onclick="ttOpenNewTermModal()" class="h-[38px] inline-flex items-center justify-center px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap">＋新學期</button>
 
           <!-- 第1次 / 第2次切換 -->
@@ -715,7 +713,9 @@ function renderTTCallsView() {
     ` : ''}
   `;
   // 手機編輯器開啟時鎖住底層頁面捲動，避免雙捲軸
-  document.body.style.overflow = (ttMobileEditorOpen && activeCls && ttSelectedStudentName && window.innerWidth < 1024) ? 'hidden' : '';
+  const lockScroll = ttMobileEditorOpen && activeCls && ttSelectedStudentName && window.innerWidth < 1024;
+  document.documentElement.style.overflow = lockScroll ? 'hidden' : '';
+  document.body.style.overflow = lockScroll ? 'hidden' : '';
 }
 
 function renderTTStudentCardsHtml(activeCls, term, round, filteredStudents) {

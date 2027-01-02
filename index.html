@@ -64,15 +64,6 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
-    select.tt-select {
-      -webkit-appearance: none;
-      appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 0.6rem center;
-      padding-right: 1.9rem !important;
-      line-height: 1.2 !important;
-    }
     /* 防止 iPhone Safari / PWA 點選小於 16px 的輸入框時自動放大畫面 */
     @media (max-width: 767px) {
       input[type="text"],
@@ -1041,7 +1032,10 @@
     // ==================== 分頁切換 ====================
     function switchTab(tab) {
       activeTab = tab;
-      if (tab !== 'ttcalls') document.body.style.overflow = '';
+      if (tab !== 'ttcalls') {
+        document.documentElement.style.overflow = '';
+        document.body.style.overflow = '';
+      }
       ['tracking', 'batch', 'ttcalls', 'syllabus', 'settings'].forEach(t => {
         const el = document.getElementById('view-' + t);
         if (el) el.classList.toggle('hidden', t !== tab);
@@ -4317,6 +4311,6 @@ Script.complete();
       initSupabase();
     });
   </script>
-  <script src="./tt-calls.js"></script>
+  <script src="./tt-calls.js?v=20270102e"></script>
 </body>
 </html>
